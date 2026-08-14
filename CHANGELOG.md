@@ -1,5 +1,33 @@
 # CHANGELOG
 
+## v1.8.0 — DDD use cases: CRUD moves to repositories, business actions only (2026-08-14)
+
+### Changed
+- **`templates/feature/use-case.ts.md`**: Reescrito como caso de uso de negocio DDD genérico (`<BusinessAction>.uc.ts`). El input es un `Command` de dominio (DTO de intención), no `Partial<Entity>`. Documenta el anti-patrón `CreateX.uc.ts`.
+- **`templates/feature/repository-interface.ts.md`**: Puerto de persistencia con métodos de intención (`findById`, `findBy`, `save` upsert, `remove`) — el CRUD técnico deja de ser contrato de dominio.
+- **`templates/feature/repository-impl.ts.md`**: El CRUD técnico (create/update/delete/find) vive exclusivamente aquí — único lugar del feature donde se ejecuta contra la BD.
+- **`templates/feature/di.ts.md`**: Registra repository + casos de uso de negocio; elimina el registro de `Create/Get/List/Update/Delete`.
+- **`templates/feature/controller.ts.md`** y **`routes.ts.md`**: Inyectan casos de uso de negocio con métodos `<action>Handler`; sin `createHandler`/`getById`/`list`/`update`/`delete` CRUD.
+- **`templates/feature/test.ts.md`**: Test de caso de uso de negocio con mock del puerto (métodos de intención).
+- **`templates/feature/cqrs-query.ts.md`**: Queries nombradas por intención (`<ReadModel>Query`), no `Get<Domain>Query`/`List<Domain>Query`.
+- **`templates/feature/acl-repository.ts.md`**: Alineado con el puerto (`findBy`, `remove`, `save`).
+- **`reference/patterns.md`**: Use cases = `<BusinessAction>.uc.ts`; nota "CRUD no es un caso de uso — vive en `adapters/out/persistence/repositories/`". Estructura de feature actualizada.
+- **`reference/cast.md`**: Gate 1 pregunta por acciones de negocio (no CRUD); estructura, DI wiring y checklist actualizados.
+- **`reference/di-strategies.md`, `reference/events.md`, `reference/security-patterns.md`, `reference/testing-patterns.md`, `reference/reforge.md`**: Ejemplos migrados a `RegisterUser`, `CloseAccount`, `IssueCredit`.
+- **Perfiles**: `express-mongodb`, `express-postgres`, `express-prisma`, `nestjs-prisma` — `CreateCredit`→`IssueCredit`, `Add.js`→`AddCredit.uc.js`.
+- **`templates/agents/`**: `CLAUDE.md` y `.cursorrules` — convención `<BusinessAction>.uc.ts`.
+- **`README.md`, `DEVELOP.md`, `AGENTS.md`**: Convención DDD, tagline y checklist Post-Cast actualizados.
+- **`scripts/rename.mjs`**: Descripción de regla de use-cases → `<BusinessAction>.uc.ts (intención DDD)`.
+
+### Added
+- **`scripts/detect.mjs`, `scripts/inspect.mjs`, `scripts/graph.mjs`, `scripts/armorer.mjs`**: Soporte de **inline ignores** (`forge:ignore` por archivo/línea), números de línea en violaciones de grafo, detección refinada de `.controller.ts`/`.repository.ts`/`.schema.ts` (dot-suffix), skip de dirs de convención (`@types`, `__tests__`, `mocks`, etc.) y dedup de subdirs de capa en `armorer`.
+- **`scripts/rename.mjs`**: Reglas extendidas — `aggregations` en persistence repositories, `adapter`/`factory` en `infra/mongodb`, skip de barrel `shared/types/types.ts`.
+
+### Notes
+- Retrocompatible: no se eliminan comandos, reglas R1-R14 ni se altera la API exportada de scripts. Los features existentes con `CreateX.uc.ts` siguen funcionando; la nueva convención aplica a scaffolding futuro (`cast`).
+
+---
+
 ## v1.7.0 — `init` command, Pre-Init Discovery, Shared Services DI (2026-07-29)
 
 ### Added

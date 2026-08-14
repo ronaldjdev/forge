@@ -78,11 +78,11 @@ const FEATURE_SUBDIR_RULES = [
   { subdir: "domain", pattern: "entity", case: "pascal", description: "<Name>.entity.ts" },
   { subdir: "domain", pattern: "port", case: "pascal", description: "<Name>.port.ts" },
   { subdir: "domain", pattern: "repository", prefix: "I", case: "pascal", description: "I<Name>.repository.ts" },
-  { subdir: "application/use-cases", pattern: "uc", case: "pascal", description: "<Action>.uc.ts" },
+  { subdir: "application/use-cases", pattern: "uc", case: "pascal", description: "<BusinessAction>.uc.ts (intención DDD)" },
   { subdir: "application/mappers", pattern: "mapper", case: "pascal", description: "<Name>.mapper.ts" },
   { subdir: "adapters/in/http/controllers", pattern: "controller", case: "pascal", description: "<Name>.controller.ts" },
   { subdir: "adapters/in/http/routes", pattern: "routes", case: "pascal", description: "<Name>.routes.ts" },
-  { subdir: "adapters/out/persistence/repositories", pattern: "repository", case: "pascal", description: "<Name>.repository.ts" },
+  { subdir: "adapters/out/persistence/repositories", pattern: "repository", allowedPatterns: ["repository", "aggregations"], case: "pascal", description: "<Name>.repository.ts / <Name>.aggregations.ts" },
   { subdir: "adapters/out/persistence/schemas", pattern: "schema", case: "pascal", description: "<Name>.schema.ts" },
 ];
 
@@ -95,7 +95,7 @@ const SHARED_RULES = {
 
 const INFRA_RULES = {
   prisma:  { prefix: "Prisma", case: "pascal", description: "Prisma.<Name>.ts" },
-  mongodb: { defaultSuffix: "config", allowedSuffixes: ["config", "model"], case: "pascal", description: "<Name>.config.ts / <Name>.model.ts" },
+  mongodb: { defaultSuffix: "config", allowedSuffixes: ["config", "model", "adapter", "factory"], case: "pascal", description: "<Name>.config.ts / <Name>.model.ts / <Name>.adapter.ts / <Name>.factory.ts" },
   redis:   { defaultSuffix: "config", allowedSuffixes: ["config", "service"], case: "pascal", description: "<Name>.config.ts / <Name>.service.ts" },
   mail:    { defaultSuffix: "config", allowedSuffixes: ["config", "service"], case: "pascal", description: "<Name>.config.ts / <Name>.service.ts" },
   s3:      { defaultSuffix: "config", allowedSuffixes: ["config", "service"], case: "pascal", description: "<Name>.config.ts / <Name>.service.ts" },
@@ -260,7 +260,7 @@ export function computeExpectedName(filePath) {
           return { current: filePath, expected: expectedPath, relPath: join(dirname(relPath), "repositories", expectedName), rule: `feature/${featureName}/domain → domain/repositories: ${rule.description}` };
         }
 
-        // For use-cases: <Action>.uc.ts
+        // For use-cases: <BusinessAction>.uc.ts
         if (rule.subdir === "application/use-cases") {
           const cleanStem = hasSuffix(stem, "uc") ? stem.replace(/\.uc$/i, "") : stem;
           const expectedName = `${toPascalCase(cleanStem)}.uc${ext}`;
@@ -272,11 +272,13 @@ export function computeExpectedName(filePath) {
 
         // For mappers, controllers, routes, repositories (persistence), schemas: <Entity>.<pattern>.ts
         if (rule.subdir !== "domain") {
-          const hasCorrectSuffix = hasSuffix(stem, rule.pattern);
+          const patterns = rule.allowedPatterns || [rule.pattern];
+          const hasCorrectSuffix = patterns.some(p => hasSuffix(stem, p));
           if (hasCorrectSuffix) {
-            const rawStem = stem.replace(`.${rule.pattern}`, "");
+            const matchedPattern = patterns.find(p => hasSuffix(stem, p));
+            const rawStem = stem.replace(`.${matchedPattern}`, "");
             const fixedStem = rule.prefix === "I" ? `I${toPascalCase(rawStem.replace(/^I/, ""))}` : toPascalCase(rawStem);
-            const expectedName = `${fixedStem}.${rule.pattern}${ext}`;
+            const expectedName = `${fixedStem}.${matchedPattern}${ext}`;
             if (expectedName !== filename) {
               return { current: filePath, expected: join(dirname(filePath), expectedName), relPath: join(dirname(relPath), expectedName), rule: `feature/${featureName}${rule.subdir ? "/" + rule.subdir : ""}: ${rule.description}` };
             }
@@ -341,7 +343,7 @@ export function computeExpectedName(filePath) {
         const rawStem = stem.replace(/error$/i, "");
         const fixedStem = toPascalCase(rawStem);
         const expectedName = `${fixedStem}Error${ext}`;
-        return { current: filePath, expected: join(dirname(filePath), expectedName), relPath: join(dirname(relPath), expectedName), rule: `shared/errors: ${rule.description}` };
+        if (expectedName !== filename) return { current: filePath, expected: join(dirname(filePath), expectedName), relPath: join(dirname(relPath), expectedName), rule: `shared/errors: ${rule.description}` };
       } else {
         const fixedStem = toPascalCase(stem);
         const expectedName = `${fixedStem}Error${ext}`;
@@ -463,6 +465,9 @@ export function detectNamingViolations(projectRoot = ROOT) {
     // Skip barrel files
     const base = basename(file);
     if (base === "index.ts" || base === "index.js") continue;
+
+    // Skip shared/types/types.ts (barrel principal de tipos compartidos)
+    if (base === "types.ts" && getRelativePath(file).startsWith("src/shared/types/")) continue;
 
     // Skip test files
     if (base.endsWith(".test.ts") || base.endsWith(".spec.ts") || base.endsWith(".test.js") || base.endsWith(".spec.js")) continue;

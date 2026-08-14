@@ -2,69 +2,40 @@
 // src/features/<domain>/adapters/in/http/controllers/<Domain>.controller.ts
 //
 // IMPORTANTE — Convenciones:
-// 1. Nombres de métodos: usar createHandler (no "add", "store", etc.)
-// 2. Si la entidad <Domain> es compartida desde platform/domain/,
-//    importar con path alias: import type { <Domain> } from "@/domain/entities/<Domain>.js";
-// 3. Los use cases se resuelven via @inject() — el di.ts del feature registra las implementaciones
+// 1. El controller es un adapter HTTP: parsea el request, invoca CASOS DE USO
+//    DE NEGOCIO (DDD), responde. No contiene lógica de negocio ni CRUD.
+// 2. Nombres de método: expresan la acción HTTP que orquesta, con sufijo
+//    "Handler" (ej: placeOrderHandler). Coinciden con las rutas.
+// 3. Los casos de uso se resuelven via @inject() — el di.ts del feature los registra.
+// 4. NUNCA inyectar repositorios directo aquí — siempre a través de casos de uso.
 
 import { injectable, inject } from "tsyringe";
 import type { Request, Response, NextFunction } from "express";
-import { Create<Domain> } from "../../application/use-cases/Create<Domain>.uc.js";
-import { Get<Domain> } from "../../application/use-cases/Get<Domain>.uc.js";
-import { List<Domain> } from "../../application/use-cases/List<Domain>.uc.js";
-import { Update<Domain> } from "../../application/use-cases/Update<Domain>.uc.js";
-import { Delete<Domain> } from "../../application/use-cases/Delete<Domain>.uc.js";
+import { <BusinessAction> } from "../../application/use-cases/<BusinessAction>.uc.js";
+import { <OtherBusinessAction> } from "../../application/use-cases/<OtherBusinessAction>.uc.js";
 
 @injectable()
 export class <Domain>Controller {
   constructor(
-    @inject(Create<Domain>) private readonly create: Create<Domain>,
-    @inject(Get<Domain>) private readonly get: Get<Domain>,
-    @inject(List<Domain>) private readonly list: List<Domain>,
-    @inject(Update<Domain>) private readonly update: Update<Domain>,
-    @inject(Delete<Domain>) private readonly delete: Delete<Domain>
+    @inject(<BusinessAction>) private readonly <businessAction>: <BusinessAction>,
+    @inject(<OtherBusinessAction>) private readonly <otherBusinessAction>: <OtherBusinessAction>,
   ) {}
 
-  createHandler = async (req: Request, res: Response, next: NextFunction) => {
+  // Ejemplo: POST /  → caso de uso de negocio (PlaceOrder, RegisterUser, ...)
+  <businessAction>Handler = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const result = await this.create.execute(req.body);
+      const result = await this.<businessAction>.execute(req.body);
       res.status(201).json({ data: result });
     } catch (error) {
       next(error);
     }
   };
 
-  getById = async (req: Request, res: Response, next: NextFunction) => {
+  // Ejemplo: GET /:id → caso de uso de consulta de negocio
+  <otherBusinessAction>Handler = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const result = await this.get.execute(req.params.id);
+      const result = await this.<otherBusinessAction>.execute(req.params.id);
       res.status(200).json({ data: result });
-    } catch (error) {
-      next(error);
-    }
-  };
-
-  list = async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const result = await this.list.execute(req.query);
-      res.status(200).json({ data: result });
-    } catch (error) {
-      next(error);
-    }
-  };
-
-  update = async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const result = await this.update.execute(req.params.id, req.body);
-      res.status(200).json({ data: result });
-    } catch (error) {
-      next(error);
-    }
-  };
-
-  delete = async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      await this.delete.execute(req.params.id);
-      res.status(204).send();
     } catch (error) {
       next(error);
     }

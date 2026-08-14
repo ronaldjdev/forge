@@ -7,7 +7,7 @@
 | Directorios | `kebab-case/` | `credit-card/`, `event-bus/` |
 | Archivos | `<PascalCase>.<artefacto>.ts` | `User.entity.ts` |
 | Interfaces | `I<PascalCase>.<artefacto>.ts` | `IUser.repository.ts` |
-| Use cases | `<Action>.uc.ts` | `CreateUser.uc.ts` |
+| Use cases | `<BusinessAction>.uc.ts` | `PlaceOrder.uc.ts`, `RegisterUser.uc.ts` |
 | Clases | `PascalCase` | `UserController`, `DatabaseConfig` |
 | Funciones/variables | `camelCase` | `formatDate`, `userService` |
 | Constantes | `UPPER_SNAKE_CASE` | `MAX_RETRY_COUNT` |
@@ -41,7 +41,7 @@
 |---|---|---|
 | `domain/` | `<Name>.entity.ts` | `User.entity.ts` |
 | `domain/` | `I<Name>.repository.ts` | `IUser.repository.ts` |
-| `application/use-cases/` | `<Action>.uc.ts` | `CreateUser.uc.ts`, `GetUser.uc.ts` |
+| `application/use-cases/` | `<BusinessAction>.uc.ts` — intención de negocio (DDD) | `PlaceOrder.uc.ts`, `RegisterUser.uc.ts` |
 | `application/mappers/` | `<Name>.mapper.ts` | `User.mapper.ts` |
 | `adapters/in/http/controllers/` | `<Name>.controller.ts` | `User.controller.ts` |
 | `adapters/in/http/routes/` | `<Name>.routes.ts` | `User.routes.ts` |
@@ -57,11 +57,8 @@ src/features/<feature-name>/
 │   └── I<Domain>.repository.ts
 ├── application/
 │   ├── use-cases/
-│   │   ├── Create<Domain>.uc.ts
-│   │   ├── Get<Domain>.uc.ts
-│   │   ├── List<Domain>.uc.ts
-│   │   ├── Update<Domain>.uc.ts
-│   │   └── Delete<Domain>.uc.ts
+│   │   ├── <BusinessAction>.uc.ts     ← intención de negocio (DDD)
+│   │   └── <OtherBusinessAction>.uc.ts
 │   └── mappers/
 │       └── <Domain>.mapper.ts
 └── adapters/
@@ -72,10 +69,15 @@ src/features/<feature-name>/
     │       └── <Domain>.routes.ts
     └── out/persistence/
         ├── repositories/
-        │   └── <Domain>.repository.ts
+        │   └── <Domain>.repository.ts   ← CRUD técnico vive aquí
         └── schemas/
             └── <Domain>.schema.ts
 ```
+
+> **⚠️ DDD — CRUD no es un caso de uso.** Los casos de uso expresan intención de negocio
+> (`PlaceOrder`, `RegisterUser`, `CloseAccount`), nunca operaciones técnicas CRUD
+> (`CreateUser`, `GetUser`, `UpdateUser`). El CRUD (create/update/delete/find) se implementa
+> exclusivamente en `adapters/out/persistence/repositories/<Domain>.repository.ts`.
 
 ---
 

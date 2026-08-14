@@ -1,7 +1,9 @@
 ```typescript
-// src/features/<domain>/__tests__/Create<Domain>.test.ts
+// src/features/<domain>/__tests__/<BusinessAction>.test.ts
 //
 // Convenciones para tests:
+// - Testear CASOS DE USO DE NEGOCIO (DDD), no operaciones CRUD
+// - El mock implementa el puerto (I<Domain>Repository) con métodos de intención
 // - Usar extension .js en imports (ESM + verbatimModuleSyntax)
 // - Usar "as const" para literales que forman parte de union types
 // - Usar "result!" (non-null assertion) cuando execute() retorna T | null
@@ -9,59 +11,51 @@
 
 import { describe, it, before } from "node:test";
 import assert from "node:assert";
-import { Create<Domain> } from "../application/use-cases/Create<Domain>.uc.js";
+import { <BusinessAction> } from "../application/use-cases/<BusinessAction>.uc.js";
 import type { I<Domain>Repository } from "../domain/repositories/I<Domain>.repository.js";
 import type { <Domain> } from "../domain/entities/<Domain>.entity.js";
 
 class Mock<Domain>Repository implements I<Domain>Repository {
   private store: <Domain>[] = [];
 
-  async create(data: Partial<<Domain>>): Promise<<Domain>> {
-    const entity = { id: "1", ...data } as <Domain>;
-    this.store.push(entity);
-    return entity;
-  }
-
   async findById(id: string): Promise<<Domain> | null> {
     return this.store.find(e => (e as any).id === id) || null;
   }
 
-  async findAll(): Promise<{ data: <Domain>[]; total: number }> {
-    return { data: this.store, total: this.store.length };
+  async findBy<Criteria>(): Promise<<Domain>[]> {
+    return this.store;
   }
 
-  async update(id: string, data: Partial<<Domain>>): Promise<<Domain> | null> {
-    const idx = this.store.findIndex(e => (e as any).id === id);
-    if (idx === -1) return null;
-    this.store[idx] = { ...this.store[idx], ...data };
-    return this.store[idx];
+  async save(entity: <Domain>): Promise<<Domain>> {
+    this.store.push(entity);
+    return entity;
   }
 
-  async delete(id: string): Promise<void> {
+  async remove(id: string): Promise<void> {
     this.store = this.store.filter(e => (e as any).id !== id);
   }
 }
 
-describe("Create<Domain>", () => {
-  let useCase: Create<Domain>;
+describe("<BusinessAction>", () => {
+  let useCase: <BusinessAction>;
   let mockRepo: Mock<Domain>Repository;
 
   before(() => {
     mockRepo = new Mock<Domain>Repository();
-    useCase = new Create<Domain>(mockRepo);
+    useCase = new <BusinessAction>(mockRepo);
   });
 
-  it("debería crear una entidad <domain>", async () => {
-    const input = { name: "test" as const };
-    const result = await useCase.execute(input);
+  it("debería ejecutar la intención de negocio", async () => {
+    const command = { /* campos del comando de dominio */ } as const;
+    const result = await useCase.execute(command);
     assert.ok(result!);
     assert.equal((result as any)._id || result!.id, "1");
   });
 
-  it("debería lanzar error si faltan datos requeridos", async () => {
+  it("debería lanzar error si falta el comando", async () => {
     await assert.rejects(
       () => useCase.execute(null as any),
-      { message: /requeridos|requerid/i }
+      { message: /requerid|Comando/i }
     );
   });
 });

@@ -26,17 +26,17 @@
 ## Unit: Use case con mocks
 
 ```ts
-// test/features/users/CreateUser.uc.test.ts
-import { CreateUserUseCase } from "@/features/users/application/use-cases/CreateUser.uc.js";
+// test/features/users/RegisterUser.uc.test.ts
+import { RegisterUserUseCase } from "@/features/users/application/use-cases/RegisterUser.uc.js";
 
 const mockRepo = {
   findByEmail: vi.fn(),
   save: vi.fn(),
 };
 
-const uc = new CreateUserUseCase(mockRepo);
+const uc = new RegisterUserUseCase(mockRepo);
 
-it("creates a user successfully", async () => {
+it("registers a user successfully", async () => {
   mockRepo.findByEmail.mockResolvedValue(null);
   mockRepo.save.mockResolvedValue({ id: "1", email: "test@test.com" });
 

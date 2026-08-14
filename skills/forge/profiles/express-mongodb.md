@@ -22,11 +22,7 @@ architecture: hexagonal-feature
 │   │       │   └── I<Domain>Repository.ts      # Puerto de repositorio
 │   │       ├── application/
 │   │       │   ├── use-cases/
-│   │       │   │   ├── Create.ts / Add.ts
-│   │       │   │   ├── Get.ts / FindById.ts
-│   │       │   │   ├── List.ts
-│   │       │   │   ├── Update.ts
-│   │       │   │   └── Delete.ts
+│   │       │   │   └── <BusinessAction>.uc.ts      # Intención DDD: PlaceOrder, RegisterUser
 │   │       │   ├── dto/                         # Data Transfer Objects
 │   │       │   │   └── <Domain>DTO.ts
 │   │       │   └── mappers/
@@ -120,7 +116,7 @@ import "@/features/credit/di.js";
 export class CreditController {
   constructor(
     @inject(AddCredit) private readonly addCredit: AddCredit,
-    @inject(GetCredit) private readonly getCredit: GetCredit,
+    @inject(GetCreditStatement) private readonly getCreditStatement: GetCreditStatement,
   ) {}
 
   add = async (req: Request, res: Response, next: NextFunction) => {
@@ -206,12 +202,12 @@ Usar transacciones desde el use case:
 import mongoose from "mongoose";
 
 @injectable()
-export class CreateCredit {
+export class IssueCredit {
   async execute(data: CreditInput): Promise<Credit> {
     const session = await mongoose.startSession();
     try {
       session.startTransaction();
-      const credit = await this.creditRepo.create(data, session);
+      const credit = await this.creditRepo.save(data, session);
       await session.commitTransaction();
       return credit;
     } catch (error) {
@@ -278,7 +274,7 @@ it("persists a credit", async () => {
 |---|---|---|
 | Entidad (archivo) | `<Domain>.entity.ts` | `Credit.entity.ts` |
 | Interfaz repositorio | `I<Domain>Repository.ts` | `ICreditRepository.ts` |
-| Use case (archivo) | `Create.ts`, `Get.ts`, etc. | `Create.ts` |
+| Use case (archivo) | `<BusinessAction>.uc.ts` | `IssueCredit.uc.ts` |
 | Controller | `<Domain>Controller.ts` | `CreditController.ts` |
 | Routes | `<domain>.routes.ts` | `credit.routes.ts` |
 | Schema | `<Domain>Schema.ts` | `CreditSchema.ts` |

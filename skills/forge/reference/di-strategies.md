@@ -20,14 +20,14 @@
 ```ts
 // src/app.ts — Composition Root
 import { PostgresUserRepository } from "./features/users/adapters/out/persistence/repositories/PostgresUser.repository.js";
-import { CreateUserUseCase } from "./features/users/application/use-cases/CreateUser.uc.js";
+import { RegisterUser } from "./features/users/application/use-cases/RegisterUser.uc.js";
 import { UserController } from "./features/users/adapters/in/http/controllers/User.controller.js";
 
 const userRepo = new PostgresUserRepository(db);
-const createUserUc = new CreateUserUseCase(userRepo);
-const userController = new UserController(createUserUc);
+const registerUser = new RegisterUser(userRepo);
+const userController = new UserController(registerUser);
 
-router.post("/users", (req, res) => userController.create(req, res));
+router.post("/users", (req, res) => userController.registerHandler(req, res));
 ```
 
 ## Contenedor (tsyringe) — Patrón feature/di.ts

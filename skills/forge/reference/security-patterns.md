@@ -42,8 +42,8 @@ export class AuthMiddleware {
 ## AuthZ: RBAC y Policy-based
 
 ```ts
-// features/users/application/use-cases/DeleteUser.uc.ts
-export class DeleteUserUseCase {
+// features/users/application/use-cases/CloseAccount.uc.ts
+export class CloseAccountUseCase {
   constructor(
     private readonly userRepo: IUserRepository,
     private readonly authz: IAuthorizationService,

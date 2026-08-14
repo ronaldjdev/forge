@@ -32,7 +32,7 @@ Hacer **al menos 1 ronda de preguntas** usando la herramienta `question`. No inf
 
 **Ronda 1 (obligatoria — 2-3 preguntas):**
 - ¿Cuál es la entidad principal del dominio? (ej: "Factura", "Suscripción", "Producto")
-- ¿Qué operaciones CRUD necesita? ¿Todas o solo un subconjunto?
+- ¿Qué ACCIONES de negocio necesita? (ej: "Registrar usuario", "Colocar pedido", "Cerrar cuenta") — no preguntar por CRUD
 - ¿Este feature se relaciona con algún feature existente? ¿Cuál y cómo?
 
 **Ronda 2 (si aplica — preguntar solo si la Ronda 1 dejó dudas):**
@@ -52,12 +52,10 @@ Tras el brief, presentar la estructura propuesta al usuario para confirmación:
 src/features/<name>/
 ├── domain/
 │   ├── <Name>.entity.ts
-│   └── I<Name>.repository.ts
+│   └── I<Name>.repository.ts     ← puerto con métodos de intención (CRUD NO aquí)
 ├── application/
 │   ├── use-cases/
-│   │   ├── Create<Name>.uc.ts
-│   │   ├── Get<Name>.uc.ts
-│   │   └── List<Name>.uc.ts     (los que apliquen según brief)
+│   │   └── <BusinessAction>.uc.ts     (acciones DDD: PlaceOrder, RegisterUser...)
 │   └── mappers/
 │       └── <Name>.mapper.ts
 └── adapters/
@@ -66,7 +64,7 @@ src/features/<name>/
     │   └── <name>.routes.ts
     └── out/persistence/
         ├── <Name>.schema.ts
-        └── <Name>.repository.ts
+        └── <Name>.repository.ts       ← CRUD técnico vive aquí
 ```
 
 Preguntar: "¿Esta estructura cubre el dominio? ¿Falta algo, sobra algo?"
@@ -107,12 +105,12 @@ Preguntar: "¿Confirmas este wiring antes de generar el feature?"
    ```
 6. Crear archivos del feature en este orden (ver `templates/feature/`):
    - `<Name>.entity.ts` — interfaz de dominio
-   - `I<Name>Repository.ts` — puerto de repositorio
+   - `I<Name>Repository.ts` — puerto de repositorio (métodos de intención, NO CRUD genérico)
    - `<Name>.mapper.ts` — mapper dominio ↔ persistencia
    - `<Name>Schema.ts` — schema de BD (según perfil)
-   - `<Name>Repository.ts` — implementación del repositorio
-   - Use cases (`Create.ts`, `Get.ts`, `List.ts`, `Update.ts`, `Delete.ts` — según brief)
-   - `<Name>Controller.ts` — controlador HTTP
+   - `<Name>Repository.ts` — implementación del repositorio (el CRUD técnico vive aquí)
+   - Use cases de negocio (`<BusinessAction>.uc.ts` — según el brief DDD del Gate 1)
+   - `<Name>Controller.ts` — controlador HTTP (orquesta casos de uso de negocio)
    - `<name>.routes.ts` — rutas HTTP
 7. Registrar rutas en el enrutador principal
 8. Ejecutar `forge quench` para verificar el feature
@@ -128,11 +126,16 @@ Ver `reference/patterns.md` para el patrón completo.
 | Entity | `<Name>.entity.ts` | `CreditCard.entity.ts` |
 | Repository interface | `I<Name>.repository.ts` | `ICreditCard.repository.ts` |
 | Repository impl | `<Name>.repository.ts` | `CreditCard.repository.ts` |
-| Use case | `<Action>.uc.ts` | `CreateCreditCard.uc.ts` |
+| Use case | `<BusinessAction>.uc.ts` | `PlaceOrder.uc.ts`, `RegisterUser.uc.ts` |
 | Mapper | `<Name>.mapper.ts` | `CreditCard.mapper.ts` |
 | Controller | `<Name>.controller.ts` | `CreditCard.controller.ts` |
 | Routes | `<Name>.routes.ts` | `CreditCard.routes.ts` |
 | Schema | `<Name>.schema.ts` | `CreditCard.schema.ts` |
+
+> **⚠️ DDD — CRUD no es un caso de uso.** Nombrar use cases por la intención de negocio
+> (`PlaceOrder`, `RegisterUser`, `CloseAccount`), nunca por operaciones técnicas
+> (`CreateX`, `GetX`, `UpdateX`, `DeleteX`). El CRUD se implementa dentro del repository
+> (`adapters/out/persistence/repositories/`).
 
 ## Con el perfil activo
 
@@ -160,7 +163,7 @@ Después de crear los archivos del feature, generar los archivos de DI siguiendo
 
 ### `di.ts` — DI interna (siempre)
 
-Crear `src/features/<name>/di.ts` usando `templates/feature/di.ts.md`. Este archivo es la **fuente única** de registro para dependencias internas del feature.
+Crear `src/features/<name>/di.ts` usando `templates/feature/di.ts.md`. Este archivo es la **fuente única** de registro para dependencias internas del feature: repository y casos de uso de negocio.
 
 ### `service-provider.ts` — servicios compartidos (solo si aplica)
 
@@ -185,11 +188,12 @@ import "@/features/orders/di.js";
 
 ### Reglas
 
-1. **`di.ts`**: solo dependencias internas del feature (repos, use cases, controllers)
+1. **`di.ts`**: solo dependencias internas del feature (repository + casos de uso de negocio)
 2. **`service-provider.ts`**: solo servicios compartidos vía `@/shared/contracts/`
 3. **app.ts**: importar `di.ts` de cada feature (ej: `import "@/features/<name>/di.js";`). No registrar las mismas dependencias en app.ts.
 4. **Controllers**: importar `./di.js` (del feature), NUNCA `bootstrap.di.js`
 5. **Mongoose model()**: si el schema exporta `export default model()` (objeto, no clase), el DI debe usar `container.register(..., { useValue: ... })`, NO `registerSingleton`
+6. **CRUD en repository**: los casos de uso NO implementan `create/update/delete/find` — delegan en el repository (`adapters/out/persistence/repositories/`)
 
 > **⚠️ Cada feature DEBE registrar sus propias dependencias.** El Container centralizado en `platform/di/Container.ts` NO debe importar use cases de features (viola R2). El DI distribuido es la arquitectura correcta.
 
@@ -215,7 +219,9 @@ Antes de dar por terminado el feature, verificar CADA archivo generado:
 - [ ] Controllers importan desde `./di.js` — no desde `bootstrap.di.js`
 - [ ] Si el feature expone servicios compartidos, tiene `service-provider.ts` con función `register<Domain>Shared()`
 - [ ] `app.ts` llama a `register<Domain>Shared(container)` ANTES de importar features consumidoras
-- [ ] Nombres de método del controller coinciden con los de la ruta (ej: `createHandler` en controller → `controller.createHandler` en routes)
+- [ ] Nombres de método del controller coinciden con los de la ruta (ej: `placeOrderHandler` en controller → `controller.placeOrderHandler` en routes)
+- [ ] Use cases nombrados por intención de negocio (DDD) — sin `CreateX/GetX/UpdateX/DeleteX` en `use-cases/`
+- [ ] CRUD implementado solo en `adapters/out/persistence/repositories/`
 - [ ] DI usa `register({ useValue })` para modelos Mongoose — no `registerSingleton`
 - [ ] Tests: `.js` extension, `as const`, `!`, `as any` para _id
 

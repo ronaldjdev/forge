@@ -18,7 +18,7 @@ Este perfil usa **DI manual** (sin tsyringe). Las dependencias se inyectan por c
 ```typescript
 // app.ts — wiring manual
 import { CreditRepository } from "@/features/credit/adapters/out/persistence/repositories/CreditRepository.js";
-import { AddCredit } from "@/features/credit/application/use-cases/Add.js";
+import { AddCredit } from "@/features/credit/application/use-cases/AddCredit.uc.js";
 import { CreditController } from "@/features/credit/adapters/in/http/controllers/CreditController.js";
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -89,7 +89,7 @@ export class CreditRepository implements ICreditRepository {
 ### Transactions
 
 ```typescript
-export class CreateCredit {
+export class IssueCredit {
   constructor(
     private readonly creditRepo: ICreditRepository,
     private readonly pool: Pool
@@ -99,7 +99,7 @@ export class CreateCredit {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
-      const credit = await this.creditRepo.create(data, client);
+      const credit = await this.creditRepo.save(data, client);
       await client.query("COMMIT");
       return credit;
     } catch (error) {

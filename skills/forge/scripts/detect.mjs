@@ -243,7 +243,7 @@ export function isIgnored(violation, allIgnores) {
   if (!lineMatch) return false;
 
   const line = parseInt(lineMatch[1], 10);
-  const fileIgnores = allIgnores.get(filePath);
+  const fileIgnores = allIgnores.get(filePath) || allIgnores.get(join(ROOT, filePath));
   if (!fileIgnores) return false;
 
   const lineIgnores = fileIgnores[line];
@@ -332,10 +332,10 @@ export function checkStructure(features) {
 
     if (hasSubdir(fDir, "adapters/in/http")) {
       const httpDir = join(fDir, "adapters/in/http");
-      if (hasSubdir(httpDir, "controllers") && hasFile(join(httpDir, "controllers"), /Controller\.ts$/)) {
+      if (hasSubdir(httpDir, "controllers") && hasFile(join(httpDir, "controllers"), /\.controller\.ts$/)) {
         checks.push({ ...severity(`${feat}: adapters/in/http/controllers/<Name>.controller.ts`, SEVERITY.INFO), pass: true });
         featScore += 3;
-      } else if (hasFile(httpDir, /Controller\.ts$/)) {
+      } else if (hasFile(httpDir, /\.controller\.ts$/)) {
         checks.push({ ...severity(`${feat}: adapters/in/http/<Name>.controller.ts (legacy path)`, SEVERITY.WARNING), pass: true, fix: `Mover a ${feat}/adapters/in/http/controllers/` });
         featScore += 2;
       } else {
@@ -356,19 +356,19 @@ export function checkStructure(features) {
 
     if (hasSubdir(fDir, "adapters/out/persistence")) {
       const pDir = join(fDir, "adapters/out/persistence");
-      if (hasSubdir(pDir, "repositories") && hasFile(join(pDir, "repositories"), /Repository\.ts$/)) {
+      if (hasSubdir(pDir, "repositories") && hasFile(join(pDir, "repositories"), /\.repository\.ts$/)) {
         checks.push({ ...severity(`${feat}: adapters/out/persistence/repositories/<Name>.repository.ts`, SEVERITY.INFO), pass: true });
         featScore += 3;
-      } else if (hasFile(pDir, /Repository\.ts$/)) {
+      } else if (hasFile(pDir, /\.repository\.ts$/)) {
         checks.push({ ...severity(`${feat}: adapters/out/persistence/<Name>.repository.ts (legacy path)`, SEVERITY.WARNING), pass: true, fix: `Mover a ${feat}/adapters/out/persistence/repositories/` });
         featScore += 2;
       } else {
         checks.push({ ...severity(`${feat}: falta repository impl en persistence/repositories/`, SEVERITY.ERROR), pass: false, fix: `Migrar repository a ${feat}/adapters/out/persistence/repositories/` });
       }
-      if (hasSubdir(pDir, "schemas") && hasFile(join(pDir, "schemas"), /Schema\.ts$/)) {
+      if (hasSubdir(pDir, "schemas") && hasFile(join(pDir, "schemas"), /\.schema\.ts$/)) {
         checks.push({ ...severity(`${feat}: adapters/out/persistence/schemas/<Name>.schema.ts`, SEVERITY.INFO), pass: true });
         featScore += 2;
-      } else if (hasFile(pDir, /Schema\.ts$/)) {
+      } else if (hasFile(pDir, /\.schema\.ts$/)) {
         checks.push({ ...severity(`${feat}: adapters/out/persistence/<Name>.schema.ts (legacy path)`, SEVERITY.WARNING), pass: true, fix: `Mover a ${feat}/adapters/out/persistence/schemas/` });
         featScore += 1;
       } else {
@@ -500,20 +500,19 @@ export function checkLayers(features, fileCache = null) {
       const content = readF(f);
       if (!content) continue;
       const imports = parseImports(content, f);
+      const fileFeature = f.split(`${FEATURES}/`)[1]?.split("/")[0];
       for (const imp of imports) {
-        for (const feat of features) {
-          const other = features.filter((x) => x !== feat);
-          for (const o of other) {
-            if (imp.source.includes(`features/${o}/`) || imp.source.includes(`${o}/domain/`) || imp.source.includes(`${o}/application/`)) {
-              checks.push({
-                ...severity(`Import directo entre features`, SEVERITY.WARNING),
-                pass: false,
-                detail: `${relative(ROOT, f)} → ${imp.source}`,
-                fix: `Inyectar interfaz en lugar de import directo`,
-              });
-              crossOk = false;
-              score -= 2;
-            }
+        for (const o of features) {
+          if (o === fileFeature) continue;
+          if (imp.source.includes(`features/${o}/`) || imp.source.includes(`${o}/domain/`) || imp.source.includes(`${o}/application/`)) {
+            checks.push({
+              ...severity(`Import directo entre features`, SEVERITY.WARNING),
+              pass: false,
+              detail: `${relative(ROOT, f)} → ${imp.source}`,
+              fix: `Inyectar interfaz en lugar de import directo`,
+            });
+            crossOk = false;
+            score -= 2;
           }
         }
       }
@@ -523,7 +522,6 @@ export function checkLayers(features, fileCache = null) {
       score += 2;
     }
   }
-
   /* Direct BD access */
   if (features.length > 0) {
     const allAppFiles = findF(FEATURES, ".ts", 6);
@@ -664,6 +662,7 @@ export function checkDecorators(features, fileCache = null) {
 export function checkGraph(graph) {
   const checks = [];
   let score = 20; /* base */
+  const allIgnores = loadAllInlineIgnores(join(ROOT, "src"));
 
   if (!graph || graph.nodes.length === 0) {
     checks.push({
@@ -688,11 +687,11 @@ export function checkGraph(graph) {
       : v.severity === "ERROR" ? -3
       : -1;
 
-    checks.push({
+    const check = {
       severity: sev,
       label: `[${v.rule}] ${v.description}`,
       pass: false,
-      detail: `${v.from} → ${v.to}${v.file ? ` (${v.file})` : ""}`,
+      detail: `${v.file}:${v.line || 0} → ${v.from} → ${v.to}${v.file ? ` (${v.file})` : ""}`,
       fix: v.rule === "R1" ? "Feature no debe importar infraestructura directamente. Extraer interfaz al dominio y usar adapter en infra."
         : v.rule === "R2" ? "Platform no debe depender de features. Extraer la interfaz a shared/ o mover la lógica."
         : v.rule === "R3" ? "Shared no debe importar de features. Shared debe ser puro, sin dependencias de negocio."
@@ -704,7 +703,10 @@ export function checkGraph(graph) {
         : v.rule === "R9" ? "Ciclo de dependencias detectado. Extraer interfaz compartida a shared/ y romper el ciclo."
         : v.rule === "R14" ? "Shared no debe importar domain de features. Crear contratos compartidos en shared/contracts/."
         : "Revisar la dirección de la dependencia",
-    });
+    };
+
+    if (isIgnored(check, allIgnores)) continue;
+    checks.push(check);
     score += penalty;
   }
 
@@ -886,18 +888,31 @@ export function checkDependencies(ctx, fileCache = null) {
   checks.push({ ...severity(`Dependency Health: ${health}% (${allowedCount}/${totalCount} edges válidos)`, SEVERITY.INFO), pass: true });
   score += 4;
 
-  if (graph.stats.criticalViolations === 0) {
+  const allIgnores = loadAllInlineIgnores(join(ROOT, "src"));
+  const activeViolations = (graph.violations || []).filter(v => {
+    const check = {
+      severity: v.severity,
+      label: `[${v.rule}] ${v.description}`,
+      pass: false,
+      detail: `${v.file}:${v.line || 0} → ${v.from} → ${v.to}`
+    };
+    return !isIgnored(check, allIgnores);
+  });
+  const activeCritical = activeViolations.filter(v => v.severity === "CRITICAL").length;
+  const activeError = activeViolations.filter(v => v.severity === "ERROR").length;
+
+  if (activeCritical === 0) {
     checks.push({ ...severity("Sin violaciones CRITICAL en dependencias", SEVERITY.INFO), pass: true });
     score += 4;
   } else {
-    checks.push({ ...severity(`${graph.stats.criticalViolations} violación(es) CRITICAL`, SEVERITY.CRITICAL), pass: false, fix: "Corregir violaciones de reglas R1-R5, R13, R14" });
+    checks.push({ ...severity(`${activeCritical} violación(es) CRITICAL`, SEVERITY.CRITICAL), pass: false, fix: "Corregir violaciones de reglas R1-R5, R13, R14" });
   }
 
-  if (graph.stats.errorViolations === 0) {
+  if (activeError === 0) {
     checks.push({ ...severity("Sin violaciones ERROR en dependencias", SEVERITY.INFO), pass: true });
     score += 4;
   } else {
-    checks.push({ ...severity(`${graph.stats.errorViolations} violación(es) ERROR`, SEVERITY.ERROR), pass: false, fix: "Corregir violaciones de reglas R6-R9" });
+    checks.push({ ...severity(`${activeError} violación(es) ERROR`, SEVERITY.ERROR), pass: false, fix: "Corregir violaciones de reglas R6-R9" });
   }
 
   if (graph.stats.riskScore === 0) {

@@ -1,6 +1,6 @@
 <img src="favicon.svg" alt="Forge Logo" width="100" height="100">
 
-> **v1.7.0** — `init` command, Pre-Init Discovery, Shared Services DI
+> **v1.8.0** — DDD use cases: CRUD moves to repositories, business actions only
 
 ## Forge — Backend Architecture Operating System
 
@@ -77,7 +77,7 @@ src/features/<name>/
 │   ├── errors/           (<Domain>NotFound.error.ts)
 │   └── events/           (<Domain>Created.event.ts)
 ├── application/
-│   ├── use-cases/     (<Action>.uc.ts)
+│   ├── use-cases/     (<BusinessAction>.uc.ts — intención DDD)
 │   └── mappers/       (<Domain>.mapper.ts)
 └── adapters/
     ├── in/http/
@@ -332,7 +332,7 @@ src/
 | Archivos | `<PascalCase>.<artefacto>.ts` | `User.entity.ts` |
 | Interfaces | `I<PascalCase>.<artefacto>.ts` | `IUser.repository.ts` |
 | Puertos (domain) | `<Name>.port.ts` | `PaymentPort.port.ts` |
-| Use cases | `<Action>.uc.ts` | `CreateUser.uc.ts` |
+| Use cases | `<BusinessAction>.uc.ts` (intención DDD) | `PlaceOrder.uc.ts`, `RegisterUser.uc.ts` |
 | Clases | `PascalCase` | `UserController` |
 | Funciones | `camelCase` | `formatDate` |
 

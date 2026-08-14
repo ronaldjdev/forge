@@ -33,14 +33,14 @@ export class UserCreatedEvent {
 ## Emisión desde use case
 
 ```ts
-// features/users/application/use-cases/CreateUser.uc.ts
-export class CreateUserUseCase {
+// features/users/application/use-cases/RegisterUser.uc.ts
+export class RegisterUserUseCase {
   constructor(
     private readonly userRepo: IUserRepository,
     private readonly eventBus: IEventBus,
   ) {}
 
-  async execute(dto: CreateUserDTO): Promise<UserEntity> {
+  async execute(dto: RegisterUserCommand): Promise<UserEntity> {
     const user = UserEntity.create(dto);
     const saved = await this.userRepo.save(user);
     this.eventBus.publish(new UserCreatedEvent(saved.id, saved.email));

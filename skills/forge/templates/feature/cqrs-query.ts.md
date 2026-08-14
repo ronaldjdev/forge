@@ -1,28 +1,29 @@
 ```typescript
-// src/features/<domain>/application/queries/Get<Domain>Query.ts
+// src/features/<domain>/application/queries/<ReadModel>Query.ts
+// Nombre de intención de negocio (GetOrderSummary, GetDashboardStats, GetUserActivity)
 import { injectable, inject } from "tsyringe";
 import type { I<Domain>ReadRepository } from "../../adapters/out/read/I<Domain>ReadRepository.js";
 
-export type <Domain>QueryResult = {
+export type <ReadModel>QueryResult = {
   // DTO plano desnormalizado para lectura
   id: string;
   // campos optimizados para consulta
 };
 
 @injectable()
-export class Get<Domain>Query {
+export class <ReadModel>Query {
   constructor(
     @inject(I<Domain>ReadRepository)
     private readonly readRepo: I<Domain>ReadRepository,
   ) {}
 
-  async execute(id: string): Promise<<Domain>QueryResult | null> {
+  async execute(id: string): Promise<<ReadModel>QueryResult | null> {
     return this.readRepo.findById(id);
   }
 }
 
 // Query con filtros
-export class List<Domain>Query {
+export class <ReadModelList>Query {
   constructor(
     @inject(I<Domain>ReadRepository)
     private readonly readRepo: I<Domain>ReadRepository,
@@ -33,7 +34,7 @@ export class List<Domain>Query {
     limit?: number;
     sort?: string;
     filter?: Record<string, string>;
-  }): Promise<{ data: <Domain>QueryResult[]; total: number }> {
+  }): Promise<{ data: <ReadModel>QueryResult[]; total: number }> {
     return this.readRepo.findMany(filters);
   }
 }

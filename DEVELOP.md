@@ -194,7 +194,7 @@ node --test .opencode/skills/forge/tests/core.test.mjs
 - Directorios: `kebab-case/`
 - Archivos: `<PascalCase>.<artefacto>.ts`
 - Interfaces: `I<PascalCase>.<artefacto>.ts`
-- Use cases: `<Action>.uc.ts`
+- Use cases: `<BusinessAction>.uc.ts` (intención DDD)
 - Mensajes de commit en inglés, presente imperativo
 - Ver `reference/patterns.md` para naming detallado
 
@@ -207,6 +207,6 @@ node --test .opencode/skills/forge/tests/core.test.mjs
 
 ## Current
 
-- **Version**: 1.7.0
+- **Version**: 1.8.0
 - **Total modules**: 24 scripts, 26 templates, 10 profiles, 24 references
 - **Tests**: 31 (10 suites, 100% passing)

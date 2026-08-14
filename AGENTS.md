@@ -99,10 +99,11 @@ Dependency rules (violations = CRITICAL/ERROR):
 Cada vez que se ejecuta `cast`, verificar:
 1. **Entity Discovery**: si la entidad ya existe en `platform/domain/entities/`, usar `@/domain/` en vez de crear entidad local
 2. **DI Wiring**: crear `di.ts` (fuente única de registro) y importarlo en `app.ts`
-3. **Tests**: crear `__tests__/Create<Name>.test.ts` siguiendo `templates/feature/test.ts.md`
+3. **Tests**: crear `__tests__/<BusinessAction>.test.ts` siguiendo `templates/feature/test.ts.md`
 4. **Import Validation**: R10 (no bare specifiers), R11 (extensión .js), R12 (no imports a archivos DI inexistentes)
-5. **Controller/Routes**: nombres de método consistentes (createHandler vs add)
-6. **quench**: `forge quench` para 0 violaciones
+5. **Controller/Routes**: nombres de método consistentes entre controller y rutas (`<action>Handler`)
+6. **DDD Use Cases**: los casos de uso expresan intención de negocio (`PlaceOrder`, `RegisterUser`) — el CRUD vive solo en `adapters/out/persistence/`
+7. **quench**: `forge quench` para 0 violaciones
 
 ## Key files
 

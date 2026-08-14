@@ -51,7 +51,7 @@ Ejecutar en orden antes de cualquier acción:
 | Directories | `kebab-case/` | `credit-card/` |
 | Files | `<PascalCase>.<artifact>.ts` | `User.entity.ts` |
 | Interfaces | `I<PascalCase>.<artifact>.ts` | `IUser.repository.ts` |
-| Use cases | `<Action>.uc.ts` | `CreateUser.uc.ts` |
+| Use cases | `<BusinessAction>.uc.ts` (DDD intent) | `PlaceOrder.uc.ts`, `RegisterUser.uc.ts` |
 | Classes | `PascalCase` | `UserController` |
 | Functions/vars | `camelCase` | `formatDate` |
 | Constants | `UPPER_SNAKE_CASE` | `MAX_RETRY_COUNT` |

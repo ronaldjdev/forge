@@ -50,7 +50,7 @@ Cuatro capas obligatorias:
 | Directorios | `kebab-case/` |
 | Archivos | `<PascalCase>.<artefacto>.ts` |
 | Interfaces | `I<PascalCase>.<artefacto>.ts` |
-| Use cases | `<Action>.uc.ts` |
+| Use cases | `<BusinessAction>.uc.ts` (intención DDD) |
 | Clases | `PascalCase` |
 | Funciones/variables | `camelCase` |
 | Constantes | `UPPER_SNAKE_CASE` |

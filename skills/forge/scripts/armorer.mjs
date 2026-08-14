@@ -8,9 +8,12 @@ const SRC = join(ROOT, "src");
 
 const PLATFORM_DIRS = ["config", "database", "http", "server", "logger", "cache", "security", "events", "scheduler", "observability", "di"];
 
-const INFRA_DIRS = ["prisma", "mongodb", "postgres", "redis", "mail", "s3", "cloudinary", "stripe", "sqs", "rabbitmq", "kafka", "smtp"];
+const INFRA_DIRS = ["prisma", "mongodb", "postgres", "redis", "mail", "s3", "cloudinary", "stripe", "sqs", "rabbitmq", "kafka", "smtp", "email", "http", "logger", "socket", "sse"];
 
-const SHARED_DIRS = ["errors", "contracts", "types", "utils", "helpers", "constants", "enums"];
+const SHARED_DIRS = ["errors", "contracts", "types", "utils", "helpers", "constants", "enums", "http", "port"];
+
+/* Nombres de subcarpeta genéricos que existen por diseño en varias capas (no son duplicados) */
+const LAYER_SUBDIRS = new Set([...PLATFORM_DIRS, ...INFRA_DIRS, ...SHARED_DIRS, "index", "middleware"]);
 
 const OWNERSHIP = {
   platform: ["server", "http", "config", "env", "database", "logger", "cache", "security", "scheduler", "event bus", "observability", "DI"],
@@ -74,12 +77,15 @@ export function detectOrphans(projectRoot = ROOT) {
   if (!isDir(src)) return [];
 
   const knownLayers = new Set(["platform", "features", "shared", "infra", "infrastructure", "core", "lib"]);
+  /* Directorios de convención estándar del toolchain (TS/Jest/etc.) que no son capas */
+  const conventionDirs = new Set(["@types", "__tests__", "tests", "test", "mocks", "fixtures", "assets"]);
   const orphans = [];
 
   for (const entry of listDir(src)) {
     const full = join(src, entry);
     if (!statSync(full).isDirectory()) continue;
     if (knownLayers.has(entry)) continue;
+    if (conventionDirs.has(entry)) continue;
     if (entry.startsWith(".")) continue;
     orphans.push({
       path: `src/${entry}/`,
@@ -170,6 +176,9 @@ export function detectDuplicates(ownership) {
 
   for (const [layer, components] of Object.entries(ownership)) {
     for (const comp of components) {
+      /* Los subdirectorios de capa genéricos (http, logger, config, ...) existen por diseño en
+         cada capa — no son componentes duplicados */
+      if (LAYER_SUBDIRS.has(comp)) continue;
       if (seen.has(comp)) {
         duplicates.push({
           name: comp,

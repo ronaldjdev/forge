@@ -23,13 +23,18 @@ export class <Domain>ACLRepository implements I<Domain>Repository {
     }
   }
 
+  async findBy<Criteria>(): Promise<<Domain>Entity[]> {
+    const dtos = await this.gateway.fetchAll();
+    return dtos.map((dto) => this.translator.toDomain(dto));
+  }
+
   async save(entity: <Domain>Entity): Promise<<Domain>Entity> {
     const dto = this.translator.toExternal(entity);
     const result = await this.gateway.upsert(dto);
     return this.translator.toDomain(result);
   }
 
-  async delete(id: string): Promise<void> {
+  async remove(id: string): Promise<void> {
     await this.gateway.remove(id);
   }
 }

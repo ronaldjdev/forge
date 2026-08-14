@@ -71,11 +71,11 @@ export class CreditRepository implements ICreditRepository {
 
 ```typescript
 @injectable()
-export class CreateCredit {
+export class IssueCredit {
   async execute(data: CreditInput): Promise<Credit> {
     return prisma.$transaction(async (tx) => {
       const credit = await tx.credit.create({ data });
-      await tx.log.create({ data: { action: "credit_created", creditId: credit.id } });
+      await tx.log.create({ data: { action: "credit_issued", creditId: credit.id } });
       return credit;
     });
   }

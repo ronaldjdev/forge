@@ -57,7 +57,7 @@ export class AddCredit {
 // credit.module.ts
 import { Module } from "@nestjs/common";
 import { CreditController } from "./CreditController.js";
-import { AddCredit } from "../../application/use-cases/Add.js";
+import { AddCredit } from "../../application/use-cases/AddCredit.uc.js";
 import { CreditRepository } from "../out/persistence/CreditPrismaRepository.js";
 
 @Module({
@@ -74,7 +74,7 @@ export class CreditModule {}
 
 ```typescript
 import { Controller, Post, Get, Body, Param } from "@nestjs/common";
-import { AddCredit } from "../../application/use-cases/Add.js";
+import { AddCredit } from "../../application/use-cases/AddCredit.uc.js";
 
 @Controller("credits")
 export class CreditController {

@@ -2,7 +2,7 @@
 
 import { join, relative, dirname, basename } from "path";
 import { readFileSync, existsSync, readdirSync, statSync } from "fs";
-import { parseImportPaths } from "./parse-imports.mjs";
+import { parseImportPaths, parseImportsWithLines } from "./parse-imports.mjs";
 import { saveCache, loadCache } from "./forge-config.mjs";
 
 const ROOT = process.cwd();
@@ -160,10 +160,10 @@ export function buildGraph(projectRoot = ROOT) {
     }
   }
 
-  function addEdge(from, to, type, file, importPath) {
+  function addEdge(from, to, type, file, importPath, line) {
     const key = `${from}|${to}|${type}`;
     if (!edgeSet.has(key)) {
-      edges.push({ from, to, type, file: file || null, import: importPath || null });
+      edges.push({ from, to, type, file: file || null, import: importPath || null, line: line || null });
       edgeSet.add(key);
     }
   }
@@ -319,14 +319,15 @@ export function buildGraph(projectRoot = ROOT) {
 
     if (!sourceId || !idSet.has(sourceId)) continue;
 
-    const gImports = parseImportPaths(content, filePath);
+    const gImports = parseImportsWithLines(content, filePath);
     const seenTargets = new Set();
 
     for (const imp of gImports) {
-      let targetId = resolveNodeId(imp, featureMap);
+      const impSource = imp.source;
+      let targetId = resolveNodeId(impSource, featureMap);
 
       if (!targetId) {
-        const resolved = resolveRelativeImport(imp, relPath, projectRoot);
+        const resolved = resolveRelativeImport(impSource, relPath, projectRoot);
         if (resolved) targetId = resolveNodeId(resolved, featureMap);
       }
 
@@ -345,13 +346,13 @@ export function buildGraph(projectRoot = ROOT) {
       else if (toType === "platform") edgeType = "depends_on";
       else if (fromType === "domain" && toType !== "domain" && toType !== "shared") edgeType = "violates";
 
-      addEdge(sourceId, targetId, edgeType, relPath, imp);
+      addEdge(sourceId, targetId, edgeType, relPath, impSource, imp.line);
     }
   }
 
   /* ── 7. Validate architecture rules ── */
 
-  function addViolation(from, to, severity, rule, description, file) {
+  function addViolation(from, to, severity, rule, description, file, line) {
     violations.push({
       from,
       to,
@@ -360,6 +361,7 @@ export function buildGraph(projectRoot = ROOT) {
       rule,
       description,
       file: file || null,
+      line: line || null,
     });
   }
 
@@ -370,49 +372,49 @@ export function buildGraph(projectRoot = ROOT) {
     /* R1: feature → infra = CRITICAL */
     if (fromType === "feature" && toType === "infra") {
       addViolation(edge.from, edge.to, SEVERITY.CRITICAL, "R1",
-        "Features no acceden infraestructura directamente (deben usar adapter)", edge.file);
+        "Features no acceden infraestructura directamente (deben usar adapter)", edge.file, edge.line);
       edge.type = "violates";
     }
 
     /* R2: platform → feature = CRITICAL */
     if (fromType === "platform" && toType === "feature") {
       addViolation(edge.from, edge.to, SEVERITY.CRITICAL, "R2",
-        "Platform no debe depender de features (el backbone es independiente del negocio)", edge.file);
+        "Platform no debe depender de features (el backbone es independiente del negocio)", edge.file, edge.line);
       edge.type = "violates";
     }
 
     /* R3: shared → feature = CRITICAL */
     if (fromType === "shared" && toType === "feature") {
       addViolation(edge.from, edge.to, SEVERITY.CRITICAL, "R3",
-        "Shared no debe importar de features (shared debe ser puro)", edge.file);
+        "Shared no debe importar de features (shared debe ser puro)", edge.file, edge.line);
       edge.type = "violates";
     }
 
     /* R4: shared → infra = CRITICAL */
     if (fromType === "shared" && toType === "infra") {
       addViolation(edge.from, edge.to, SEVERITY.CRITICAL, "R4",
-        "Shared no debe importar infraestructura (shared debe ser agnóstico)", edge.file);
+        "Shared no debe importar infraestructura (shared debe ser agnóstico)", edge.file, edge.line);
       edge.type = "violates";
     }
 
     /* R5: domain → infra = CRITICAL */
     if (fromType === "domain" && toType === "infra") {
       addViolation(edge.from, edge.to, SEVERITY.CRITICAL, "R5",
-        "Domain no puede importar infraestructura directamente", edge.file);
+        "Domain no puede importar infraestructura directamente", edge.file, edge.line);
       edge.type = "violates";
     }
 
     /* R6: domain → platform = ERROR */
     if (fromType === "domain" && toType === "platform") {
       addViolation(edge.from, edge.to, SEVERITY.ERROR, "R6",
-        "Domain no puede importar platform directamente (debe ser puro)", edge.file);
+        "Domain no puede importar platform directamente (debe ser puro)", edge.file, edge.line);
       edge.type = "violates";
     }
 
     /* R7: infra → feature = ERROR */
     if (fromType === "infra" && toType === "feature") {
       addViolation(edge.from, edge.to, SEVERITY.ERROR, "R7",
-        "Infraestructura no debería importar features directamente", edge.file);
+        "Infraestructura no debería importar features directamente", edge.file, edge.line);
       edge.type = "violates";
     }
 
@@ -421,13 +423,14 @@ export function buildGraph(projectRoot = ROOT) {
     const toFeatMatch = edge.to.match(/^(?:feature|domain|adapter):(.+)$/);
     if (fromFeatMatch && toFeatMatch && fromFeatMatch[1] !== toFeatMatch[1]) {
       addViolation(edge.from, edge.to, SEVERITY.ERROR, "R8",
-        "Features no deben importar código de otro feature directamente (usar interfaces inyectadas)", edge.file);
+        "Features no deben importar código de otro feature directamente (usar interfaces inyectadas)", edge.file, edge.line);
       edge.type = "violates";
     }
   }
 
   /* R9: Cycle detection across all layers */
-  const allEdges = edges.filter(e => e.type !== "violates");
+  /* Los edges desde di.ts/di.js (composition root) se excluyen del análisis de ciclos */
+  const allEdges = edges.filter(e => e.type !== "violates" && !/(^|\/)di\.(ts|js)$/.test(e.file || ""));
   const directedEdges = {};
   const allNodeIds = [...new Set(allEdges.flatMap(e => [e.from, e.to]))];
   for (const nid of allNodeIds) directedEdges[nid] = [];

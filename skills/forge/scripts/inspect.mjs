@@ -5,7 +5,7 @@ import { execFileSync } from "child_process";
 import { buildContext } from "./context.mjs";
 import { detectProfile, detectProfileExtended } from "./profile.mjs";
 import { buildDependencyGraph } from "./chain.mjs";
-import { allChecks, checkStructure, checkLayers, checkDecorators, detectFeaturesOnSrc } from "./detect.mjs";
+import { allChecks, checkStructure, checkLayers, checkDecorators, detectFeaturesOnSrc, loadAllInlineIgnores, isIgnored } from "./detect.mjs";
 import { saveHistory, updateStateFromAudit } from "./forge-config.mjs";
 import { buildPipeline, printPipeline } from "./recommendation-engine.mjs";
 
@@ -53,12 +53,13 @@ function buildReport(result) {
   let maxTotal = 0;
   const violations = [];
   const recommendations = [];
+  const allIgnores = loadAllInlineIgnores(join(ROOT, "src"));
 
   for (const [name, cat] of Object.entries(result.categories)) {
     total += cat.score;
     maxTotal += CAT_MAX[name] || 10;
     for (const check of cat.checks) {
-      if (!check.pass) {
+      if (!check.pass && !isIgnored(check, allIgnores)) {
         violations.push({ category: name, ...check });
         if (check.fix) recommendations.push(check.fix);
       }
