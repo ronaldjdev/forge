@@ -26,7 +26,7 @@ export function Installation() {
           <li>Finalización</li>
         </ol>
         <div className="bg-surface border border-accent/10 rounded-lg p-4">
-          <code className="text-sm text-accent">npx @ronaldjdev/forge install</code>
+          <code className="text-sm text-accent">npx @ronaldjdevfs/forge install</code>
         </div>
         <p className="text-light/80">Ejecuta el wizard que detecta automáticamente qué agentes tienes instalados y te permite seleccionar.</p>
       </section>
@@ -70,7 +70,7 @@ export function Installation() {
         <h2 className="font-display text-2xl text-ink">En un proyecto</h2>
         <p className="text-light/80">Instala Forge en el proyecto actual usando npx:</p>
         <div className="bg-surface border border-accent/10 rounded-lg p-4">
-          <code className="text-sm text-accent">npx @ronaldjdev/forge install</code>
+          <code className="text-sm text-accent">npx @ronaldjdevfs/forge install</code>
         </div>
         <p className="text-light/80">Esto copia la skill en <code className="text-accent text-sm">.opencode/skills/forge/</code> del proyecto actual.</p>
       </section>
@@ -78,7 +78,7 @@ export function Installation() {
       <section className="space-y-4">
         <h2 className="font-display text-2xl text-ink">Global (todos los proyectos)</h2>
         <div className="bg-surface border border-accent/10 rounded-lg p-4">
-          <code className="text-sm text-accent">npx @ronaldjdev/forge install --global</code>
+          <code className="text-sm text-accent">npx @ronaldjdevfs/forge install --global</code>
         </div>
         <p className="text-light/80">Esto copia la skill en <code className="text-accent text-sm">~/.config/opencode/skills/forge/</code> para que esté disponible en todos los proyectos.</p>
       </section>
@@ -86,7 +86,7 @@ export function Installation() {
       <section className="space-y-4">
         <h2 className="font-display text-2xl text-ink">CLI Global</h2>
         <div className="bg-surface border border-accent/10 rounded-lg p-4 space-y-2">
-          <code className="block text-sm text-accent">npm install -g @ronaldjdev/forge</code>
+          <code className="block text-sm text-accent">npm install -g @ronaldjdevfs/forge</code>
           <code className="block text-sm text-accent">forge install</code>
           <code className="block text-sm text-accent">forge install -g</code>
         </div>

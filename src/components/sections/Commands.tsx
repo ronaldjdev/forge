@@ -170,7 +170,7 @@ export function Commands() {
             </p>
           </div>
           <code className="px-4 py-2 font-display tracking-wider text-sm bg-dark text-accent">
-            npx @ronaldjdev/forge &lt;command&gt;
+            npx @ronaldjdevfs/forge &lt;command&gt;
           </code>
         </motion.div>
       </div>

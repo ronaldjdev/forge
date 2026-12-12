@@ -6,7 +6,7 @@ const steps = [
     num: "01",
     title: "Instala",
     desc: "Instala Forge con el wizard interactivo o directamente — soporta OpenCode, Cursor, Claude Code, Codex CLI y Gemini",
-    code: "npx @ronaldjdev/forge install",
+    code: "npx @ronaldjdevfs/forge install",
   },
   {
     num: "02",

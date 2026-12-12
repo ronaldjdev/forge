@@ -29,7 +29,7 @@ export function Install() {
               Instalación local
             </h3>
             <code className="block p-4 text-sm leading-relaxed bg-surface text-light font-display tracking-wider">
-              npx @ronaldjdev/forge install
+              npx @ronaldjdevfs/forge install
             </code>
           </motion.div>
 
@@ -47,7 +47,7 @@ export function Install() {
               Disponible en todos tus proyectos
             </h3>
             <code className="block p-4 text-sm leading-relaxed bg-surface text-light font-display tracking-wider">
-              npx @ronaldjdev/forge install --global
+              npx @ronaldjdevfs/forge install --global
             </code>
           </motion.div>
         </div>
@@ -82,7 +82,7 @@ export function Install() {
             ))}
           </div>
           <code className="block p-4 text-sm leading-relaxed bg-surface text-light font-display tracking-wider">
-            npx @ronaldjdev/forge install --all
+            npx @ronaldjdevfs/forge install --all
           </code>
         </motion.div>
 
