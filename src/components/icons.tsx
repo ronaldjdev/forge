@@ -41,6 +41,23 @@ export function CutPaper(props: SVGAttributes<SVGSVGElement>) {
   );
 }
 
+export function Copy(props: SVGAttributes<SVGSVGElement>) {
+  return (
+    <svg {...props} fill="currentColor" viewBox="0 0 24 24">
+      <path d="M9 3h9v2h2v9h-2V5H9V3Z" />
+      <path d="M4 8h9v2h2v11H4V8Zm2 2v9h7v-9H6Z" />
+    </svg>
+  );
+}
+
+export function Check(props: SVGAttributes<SVGSVGElement>) {
+  return (
+    <svg {...props} fill="currentColor" viewBox="0 0 24 24">
+      <path d="M4 12h2v2H4v-2Zm2 2h2v2H6v-2Zm2 2h2v2H8v-2Zm2 2h2v2h-2v-2Zm2-2h2v2h-2v-2Zm2-2h2v2h-2v-2Zm2-2h2v2h-2v-2Zm2-2h2v2h-2v-2Zm2-2h2v2h-2V8Z" />
+    </svg>
+  );
+}
+
 export function Anvil(props: SVGAttributes<SVGSVGElement>) {
   return (
     <svg {...props} fill="currentColor" viewBox="0 0 24 24">

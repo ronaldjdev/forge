@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { useState } from "react";
 import { SectionHeader } from "../ui/SectionHeader";
+import { CopyButton } from "../ui/CopyButton";
 
 const commands = [
   { name: "forge", desc: "Inicializar proyecto completo", category: "init" },
@@ -169,9 +170,12 @@ export function Commands() {
               Usa npx directamente sin instalación global
             </p>
           </div>
-          <code className="px-4 py-2 font-display tracking-wider text-sm bg-dark text-accent">
-            npx @ronaldjdevfs/forge &lt;command&gt;
-          </code>
+          <span className="flex items-center gap-3 bg-dark px-4 py-2">
+            <code className="font-display tracking-wider text-sm text-accent">
+              npx @ronaldjdevfs/forge &lt;command&gt;
+            </code>
+            <CopyButton text="npx @ronaldjdevfs/forge" className="p-1.5" />
+          </span>
         </motion.div>
       </div>
     </section>

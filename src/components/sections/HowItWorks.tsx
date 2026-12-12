@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { SectionHeader } from "../ui/SectionHeader";
+import { CopyButton } from "../ui/CopyButton";
 
 const steps = [
   {
@@ -66,9 +67,12 @@ export function HowItWorks() {
                   <p className="mb-5 max-w-xl text-light/70">
                     {step.desc}
                   </p>
-                  <code className="inline-block px-5 py-3 text-sm tracking-wider bg-dark text-accent font-display">
-                    {step.code}
-                  </code>
+                  <span className="inline-flex items-center gap-3 bg-dark px-5 py-3">
+                    <code className="text-sm tracking-wider text-accent font-display">
+                      {step.code}
+                    </code>
+                    <CopyButton text={step.code} className="p-1.5" />
+                  </span>
                 </div>
               </motion.div>
             ))}

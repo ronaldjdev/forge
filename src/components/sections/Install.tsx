@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { StarButton } from "../StarButton";
 import { SectionHeader } from "../ui/SectionHeader";
 import { Button } from "../ui/Button";
+import { CopyButton } from "../ui/CopyButton";
 
 export function Install() {
   return (
@@ -28,9 +29,12 @@ export function Install() {
             <h3 className="text-lg font-semibold mb-4 text-ink font-display tracking-wider">
               Instalación local
             </h3>
-            <code className="block p-4 text-sm leading-relaxed bg-surface text-light font-display tracking-wider">
-              npx @ronaldjdevfs/forge install
-            </code>
+            <div className="flex items-center justify-between gap-3 bg-surface p-4">
+              <code className="text-sm leading-relaxed text-light font-display tracking-wider break-all">
+                npx @ronaldjdevfs/forge install
+              </code>
+              <CopyButton text="npx @ronaldjdevfs/forge install" />
+            </div>
           </motion.div>
 
           <motion.div
@@ -46,9 +50,12 @@ export function Install() {
             <h3 className="text-lg font-semibold mb-4 text-ink font-display tracking-wider">
               Disponible en todos tus proyectos
             </h3>
-            <code className="block p-4 text-sm leading-relaxed bg-surface text-light font-display tracking-wider">
-              npx @ronaldjdevfs/forge install --global
-            </code>
+            <div className="flex items-center justify-between gap-3 bg-surface p-4">
+              <code className="text-sm leading-relaxed text-light font-display tracking-wider break-all">
+                npx @ronaldjdevfs/forge install --global
+              </code>
+              <CopyButton text="npx @ronaldjdevfs/forge install --global" />
+            </div>
           </motion.div>
         </div>
 
@@ -81,9 +88,12 @@ export function Install() {
               </div>
             ))}
           </div>
-          <code className="block p-4 text-sm leading-relaxed bg-surface text-light font-display tracking-wider">
-            npx @ronaldjdevfs/forge install --all
-          </code>
+          <div className="flex items-center justify-between gap-3 bg-surface p-4">
+            <code className="text-sm leading-relaxed text-light font-display tracking-wider break-all">
+              npx @ronaldjdevfs/forge install --all
+            </code>
+            <CopyButton text="npx @ronaldjdevfs/forge install --all" />
+          </div>
         </motion.div>
 
         <motion.div
