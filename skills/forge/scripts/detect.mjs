@@ -13,8 +13,14 @@ const ROOT = process.cwd();
 const SRC = join(ROOT, "src");
 const FEATURES = join(SRC, "features");
 
-const INJECTABLE_RE = /@injectable\s*\(\)/g;
-const INJECT_RE = /@inject\s*\([^)]+\)/g;
+const INJECT_RE = /@(?:inject|Inject|InjectRepository)\s*\([^)]+\)/g;
+// Acepta decoradores de clase de tsyringe, typedi y NestJS
+const CLASS_DECORATOR_RE = /@(?:injectable|Injectable|Service|Controller|Resolver|Component)\s*\(/;
+const DECORATOR_USAGE_RE = /@(?:injectable|Injectable|Service|Controller|Resolver|Component|inject|Inject|InjectRepository)\s*\(/;
+const SERVICE_LOCATOR_RE = /\b(?:container|locator|serviceLocator|rootContainer)\s*\.\s*resolve\s*(?:<[^>]*>)?\s*\(/;
+const DIRECT_INSTANTIATION_RE = /\bnew\s+[A-Z]\w*(?:Repository|Service|UseCase|Adapter|Gateway|Client|Logger|EventBus)\s*\(/;
+const HAS_CTOR_DEPS_RE = /constructor\s*\([^)]*[A-Za-z_$]/;
+const DECORATOR_DI_STRATEGIES = new Set(["tsyringe", "typedi", "framework"]);
 const BD_MODEL_RE = /\b\w+Model\s*\.\s*(find|findOne|findById|create|insertMany|updateOne|updateMany|deleteOne|deleteMany|aggregate|save|lean)\s*\(/g;
 const LOGIC_KEYWORDS_RE = /\b(if|for|while|switch|catch|throw|return)\s*\(/g;
 
@@ -156,6 +162,50 @@ function parseImports(content, filePath) {
 function hasDecorator(content, decoratorRe) {
   decoratorRe.lastIndex = 0;
   return decoratorRe.test(content);
+}
+
+/**
+ * Detección de estrategia DI desde package.json, usada como fallback
+ * cuando no hay contexto ni configuración explícita.
+ */
+function detectDIFromPackage(root = ROOT) {
+  try {
+    const raw = read(join(root, "package.json"));
+    if (!raw) return "manual";
+    const pkg = JSON.parse(raw);
+    const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
+    if (deps["@nestjs/core"]) return "framework";
+    if (deps["tsyringe"]) return "tsyringe";
+    if (deps["typedi"]) return "typedi";
+    if (deps["awilix"]) return "awilix";
+  } catch { /* package.json ausente o inválido */ }
+  return "manual";
+}
+
+function readConfiguredDI(root = ROOT) {
+  try {
+    const raw = read(join(root, ".forge", "config.json"));
+    return raw ? JSON.parse(raw).diStrategy || null : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resuelve la estrategia DI efectiva.
+ * Prioridad: configuración explícita (.forge/config.json → elección del usuario)
+ * → contexto detectado → package.json. Así, si el usuario escogió DI manual,
+ * los checks no exigen decoradores.
+ */
+export function resolveDIStrategy(ctx = null) {
+  return readConfiguredDI() || ctx?.diStrategy || detectDIFromPackage();
+}
+
+function usesDecoratorDI(files, readF) {
+  return files.some((f) => {
+    const content = readF(f);
+    return content ? DECORATOR_USAGE_RE.test(content) : false;
+  });
 }
 
 function hasFile(dir, pattern) {
@@ -553,7 +603,156 @@ export function checkLayers(features, fileCache = null) {
   return { score: Math.min(Math.max(score, 0), 25), checks };
 }
 
-export function checkDecorators(features, fileCache = null) {
+/**
+ * Checks para DI manual (sin decoradores): valida inyección por constructor,
+ * ausencia de service locators e instanciación de colaboradores fuera del
+ * composition root. No exige @injectable() ni @inject().
+ */
+function checkManualDI(features, fileCache, { strategy = "manual", codeUsesDecorators = false } = {}) {
+  const checks = [];
+  let score = 0;
+  const readF = (f) => fileCache?.files.get(f) ?? read(f);
+  const findF = (d, ext, dep) => findFilesCached(d, ext, dep, fileCache);
+
+  if (features.length === 0) {
+    checks.push({ ...severity("Sin features para analizar DI manual", SEVERITY.WARNING), pass: false });
+    return { score: 0, mode: "manual", strategy, checks };
+  }
+
+  checks.push({
+    ...severity(`DI manual (${strategy}): se validan constructores y composition root, no decoradores`, SEVERITY.INFO),
+    pass: true,
+  });
+  score += 2;
+
+  if (DECORATOR_DI_STRATEGIES.has(strategy) && !codeUsesDecorators) {
+    checks.push({
+      ...severity(`DI declarada como "${strategy}" pero sin decoradores en uso — validada como DI manual`, SEVERITY.INFO),
+      pass: true,
+    });
+  }
+
+  const allFeatureFiles = findF(FEATURES, ".ts", 6);
+  const isCompositionRoot = (f) => {
+    const name = basename(f);
+    return name === "di.ts" || name === "di.js" || name === "service-provider.ts" ||
+      name === "app.ts" || name.endsWith(".routes.ts") || name.endsWith("Schema.ts");
+  };
+
+  const locatorFiles = [];
+  const newFiles = [];
+  for (const f of allFeatureFiles) {
+    if (isCompositionRoot(f)) continue;
+    const content = readF(f);
+    if (!content) continue;
+    if (SERVICE_LOCATOR_RE.test(content)) locatorFiles.push(f);
+    // Solo alertar si el `new` ocurre en un archivo con clases (los factories
+    // del composition root no son clases y son legítimos en DI manual).
+    if (content.includes("class ") && DIRECT_INSTANTIATION_RE.test(content)) newFiles.push(f);
+  }
+
+  if (locatorFiles.length === 0) {
+    checks.push({ ...severity("DI manual: sin service locators (container.resolve) en features", SEVERITY.INFO), pass: true });
+    score += 4;
+  } else {
+    for (const f of locatorFiles.slice(0, 5)) {
+      checks.push({
+        ...severity("DI manual: service locator en lógica de negocio", SEVERITY.ERROR),
+        pass: false,
+        detail: relative(ROOT, f),
+        fix: "Inyectar la dependencia por constructor en lugar de resolverla con container.resolve()",
+      });
+      score -= 3;
+    }
+  }
+
+  if (newFiles.length === 0) {
+    checks.push({ ...severity("DI manual: colaboradores inyectados, no instanciados con new", SEVERITY.INFO), pass: true });
+    score += 3;
+  } else {
+    for (const f of newFiles.slice(0, 5)) {
+      checks.push({
+        ...severity("DI manual: instanciación directa de colaborador (new) dentro de una clase", SEVERITY.WARNING),
+        pass: false,
+        detail: relative(ROOT, f),
+        fix: "Recibir la dependencia por constructor y construirla en el composition root (di.ts / routes.ts)",
+      });
+      score -= 2;
+    }
+  }
+
+  for (const feat of features) {
+    const fDir = join(FEATURES, feat);
+
+    const ucFiles = findF(join(fDir, "application/use-cases"), ".ts", 3);
+    if (ucFiles.length > 0) {
+      const ucInjected = ucFiles.some((f) => {
+        const content = readF(f);
+        return content && HAS_CTOR_DEPS_RE.test(content);
+      });
+      if (ucInjected) {
+        checks.push({ ...severity(`${feat}: use cases con inyección por constructor`, SEVERITY.INFO), pass: true });
+        score += 4;
+      } else {
+        checks.push({
+          ...severity(`${feat}: use cases sin dependencias inyectadas por constructor`, SEVERITY.SUGGESTION),
+          pass: false,
+          fix: "Recibir dependencias como parámetros del constructor y construirlas en di.ts",
+        });
+      }
+    }
+
+    const ctrlDirInject = join(fDir, "adapters", "in", "http", "controllers");
+    const ctrlFiles = (isDir(ctrlDirInject) ? findF(ctrlDirInject, ".ts", 2) : findF(join(fDir, "adapters", "in", "http"), ".ts", 3))
+      .filter((f) => !f.endsWith(".routes.ts"));
+    if (ctrlFiles.length > 0) {
+      const ctrlInjected = ctrlFiles.some((f) => {
+        const content = readF(f);
+        return content && HAS_CTOR_DEPS_RE.test(content);
+      });
+      if (ctrlInjected) {
+        checks.push({ ...severity(`${feat}: controllers con inyección por constructor`, SEVERITY.INFO), pass: true });
+        score += 4;
+      } else {
+        checks.push({
+          ...severity(`${feat}: controllers sin dependencias inyectadas por constructor`, SEVERITY.SUGGESTION),
+          pass: false,
+          fix: "Construir el controller con sus use cases como parámetros y crear la instancia en routes.ts",
+        });
+      }
+    }
+
+    const repoDir = join(fDir, "adapters", "out", "persistence", "repositories");
+    const repoFiles = (isDir(repoDir) ? findF(repoDir, ".ts", 2) : findF(join(fDir, "adapters", "out", "persistence"), ".ts", 3))
+      .filter((f) => !f.endsWith("Schema.ts"));
+    if (repoFiles.length > 0) {
+      const repoInjected = repoFiles.some((f) => {
+        const content = readF(f);
+        return content && HAS_CTOR_DEPS_RE.test(content);
+      });
+      if (repoInjected) {
+        checks.push({ ...severity(`${feat}: repositories con dependencias inyectadas por constructor`, SEVERITY.INFO), pass: true });
+        score += 3;
+      }
+    }
+
+    const diPath = [join(fDir, "di.ts"), join(fDir, "di.js"), join(fDir, "service-provider.ts")].find(exists);
+    if (diPath) {
+      checks.push({ ...severity(`${feat}: composition root presente (${basename(diPath)})`, SEVERITY.INFO), pass: true });
+      score += 2;
+    } else if (ucFiles.length > 0 && (repoFiles.length > 0 || ctrlFiles.length > 0)) {
+      checks.push({
+        ...severity(`${feat}: sin composition root (di.ts)`, SEVERITY.SUGGESTION),
+        pass: false,
+        fix: `Crear src/features/${feat}/di.ts y construir ahí use cases, controllers y repositories`,
+      });
+    }
+  }
+
+  return { score: Math.min(Math.max(score, 0), 20), mode: "manual", strategy, checks };
+}
+
+function checkDecoratorDI(features, fileCache, strategy) {
   const checks = [];
   let score = 0;
   const readF = (f) => fileCache?.files.get(f) ?? read(f);
@@ -561,8 +760,10 @@ export function checkDecorators(features, fileCache = null) {
 
   if (features.length === 0) {
     checks.push({ ...severity("Sin features para analizar decoradores", SEVERITY.WARNING), pass: false });
-    return { score: 0, checks };
+    return { score: 0, mode: "decorators", strategy, checks };
   }
+
+  const decoratorName = strategy === "framework" ? "@Injectable()" : "@injectable()";
 
   for (const feat of features) {
     const fDir = join(FEATURES, feat);
@@ -572,19 +773,19 @@ export function checkDecorators(features, fileCache = null) {
     for (const f of ucFiles) {
       const content = readF(f);
       if (!content) continue;
-      if (!hasDecorator(content, INJECTABLE_RE) && (content.includes("class ") && content.includes("constructor("))) {
-        checks.push({ ...severity(`${feat}: falta @injectable() en ${basename(f)}`, SEVERITY.WARNING), pass: false, fix: `Agregar @injectable() a ${basename(f, ".ts")}` });
+      if (!hasDecorator(content, CLASS_DECORATOR_RE) && (content.includes("class ") && content.includes("constructor("))) {
+        checks.push({ ...severity(`${feat}: falta ${decoratorName} en ${basename(f)}`, SEVERITY.WARNING), pass: false, fix: `Agregar ${decoratorName} a ${basename(f, ".ts")}` });
         ucOk = false;
         score -= 2;
       }
-      if (content.includes("constructor(") && content.includes("@inject") === false && content.includes("private readonly")) {
+      if (strategy !== "framework" && content.includes("constructor(") && content.includes("@inject") === false && content.includes("private readonly")) {
         checks.push({ ...severity(`${feat}: falta @inject() en constructor de ${basename(f)}`, SEVERITY.WARNING), pass: false, fix: "Reemplazar parámetros manuales por @inject(Token)" });
         ucOk = false;
         score -= 1;
       }
     }
     if (ucOk && ucFiles.length > 0) {
-      checks.push({ ...severity(`${feat}: use cases con @injectable()`, SEVERITY.INFO), pass: true });
+      checks.push({ ...severity(`${feat}: use cases con ${decoratorName}`, SEVERITY.INFO), pass: true });
       score += 4;
     }
 
@@ -595,14 +796,14 @@ export function checkDecorators(features, fileCache = null) {
       if (f.endsWith(".routes.ts")) continue;
       const content = readF(f);
       if (!content) continue;
-      if (!hasDecorator(content, INJECTABLE_RE) && content.includes("class ")) {
-        checks.push({ ...severity(`${feat}: falta @injectable() en ${basename(f)}`, SEVERITY.WARNING), pass: false, fix: `Agregar @injectable() al controller ${basename(f, ".ts")}` });
+      if (!hasDecorator(content, CLASS_DECORATOR_RE) && content.includes("class ")) {
+        checks.push({ ...severity(`${feat}: falta ${decoratorName} en ${basename(f)}`, SEVERITY.WARNING), pass: false, fix: `Agregar ${decoratorName} al controller ${basename(f, ".ts")}` });
         ctrlOk = false;
         score -= 3;
       }
     }
     if (ctrlOk && ctrlFiles.length > 0) {
-      checks.push({ ...severity(`${feat}: controllers con @injectable()`, SEVERITY.INFO), pass: true });
+      checks.push({ ...severity(`${feat}: controllers con ${decoratorName}`, SEVERITY.INFO), pass: true });
       score += 4;
     }
 
@@ -613,50 +814,70 @@ export function checkDecorators(features, fileCache = null) {
       if (f.endsWith("Schema.ts")) continue;
       const content = readF(f);
       if (!content) continue;
-      if (!hasDecorator(content, INJECTABLE_RE) && content.includes("class ") && content.includes("implements ")) {
-        checks.push({ ...severity(`${feat}: falta @injectable() en ${basename(f)}`, SEVERITY.WARNING), pass: false, fix: `Agregar @injectable() al repository ${basename(f, ".ts")}` });
+      if (!hasDecorator(content, CLASS_DECORATOR_RE) && content.includes("class ") && content.includes("implements ")) {
+        checks.push({ ...severity(`${feat}: falta ${decoratorName} en ${basename(f)}`, SEVERITY.WARNING), pass: false, fix: `Agregar ${decoratorName} al repository ${basename(f, ".ts")}` });
         repoOk = false;
         score -= 2;
       }
     }
     if (repoOk && repoFiles.length > 0) {
-      checks.push({ ...severity(`${feat}: repositories con @injectable()`, SEVERITY.INFO), pass: true });
+      checks.push({ ...severity(`${feat}: repositories con ${decoratorName}`, SEVERITY.INFO), pass: true });
       score += 3;
     }
   }
 
   const allFeatureFiles = findF(FEATURES, ".ts", 6);
-  let hasTsyringe = false;
+  const DI_LIB_RE = /from\s+["'](?:tsyringe|typedi|@nestjs\/common)["']/;
+  let hasDiLib = false;
   for (const f of allFeatureFiles) {
     const content = readF(f);
-    if (content && content.includes('from "tsyringe"')) { hasTsyringe = true; break; }
+    if (content && DI_LIB_RE.test(content)) { hasDiLib = true; break; }
   }
-  if (hasTsyringe) {
-    checks.push({ ...severity("tsyringe importado en features", SEVERITY.INFO), pass: true });
+  if (hasDiLib) {
+    checks.push({ ...severity("librería DI importada en features", SEVERITY.INFO), pass: true });
     score += 2;
   }
 
-  let injectUsageOk = true;
-  for (const f of allFeatureFiles) {
-    const content = readF(f);
-    if (!content) continue;
-    const injects = content.match(INJECT_RE);
-    if (injects) {
-      for (const inj of injects) {
-        if (inj.includes("'") || inj.includes('"')) {
-          checks.push({ ...severity(`@inject con string token`, SEVERITY.SUGGESTION), pass: false, detail: `${relative(ROOT, f)}: ${inj.trim()}`, fix: "Usar tokens de clase en lugar de strings" });
-          injectUsageOk = false;
-          score -= 1;
+  if (strategy !== "framework") {
+    let injectUsageOk = true;
+    for (const f of allFeatureFiles) {
+      const content = readF(f);
+      if (!content) continue;
+      const injects = content.match(INJECT_RE);
+      if (injects) {
+        for (const inj of injects) {
+          if (inj.includes("'") || inj.includes('"')) {
+            checks.push({ ...severity(`@inject con string token`, SEVERITY.SUGGESTION), pass: false, detail: `${relative(ROOT, f)}: ${inj.trim()}`, fix: "Usar tokens de clase en lugar de strings" });
+            injectUsageOk = false;
+            score -= 1;
+          }
         }
       }
     }
-  }
-  if (injectUsageOk) {
-    checks.push({ ...severity("@inject() usa tokens de clase (no strings)", SEVERITY.INFO), pass: true });
-    score += 3;
+    if (injectUsageOk) {
+      checks.push({ ...severity("@inject() usa tokens de clase (no strings)", SEVERITY.INFO), pass: true });
+      score += 3;
+    }
   }
 
-  return { score: Math.min(Math.max(score, 0), 20), checks };
+  return { score: Math.min(Math.max(score, 0), 20), mode: "decorators", strategy, checks };
+}
+
+export function checkDecorators(features, fileCache = null, ctx = null) {
+  const readF = (f) => fileCache?.files.get(f) ?? read(f);
+  const findF = (d, ext, dep) => findFilesCached(d, ext, dep, fileCache);
+  const strategy = resolveDIStrategy(ctx);
+  const allFeatureFiles = findF(FEATURES, ".ts", 6);
+  const codeUsesDecorators = usesDecoratorDI(allFeatureFiles, readF);
+
+  // DI manual/awilix nunca exige decoradores. Si el código no usa ningún
+  // decorador (aunque haya una librería DI en package.json), se valida como manual.
+  const manualMode = strategy === "manual" || strategy === "awilix" ||
+    (!codeUsesDecorators && strategy !== "framework");
+
+  return manualMode
+    ? checkManualDI(features, fileCache, { strategy, codeUsesDecorators })
+    : checkDecoratorDI(features, fileCache, strategy);
 }
 
 export function checkGraph(graph) {
@@ -1157,7 +1378,7 @@ export function allChecks(features, graph, ctx) {
   return {
     structure: checkStructure(features, fileCache),
     layers: checkLayers(features, fileCache),
-    decorators: checkDecorators(features, fileCache),
+    decorators: checkDecorators(features, fileCache, c),
     ownership: checkOwnership(c),
     platform: checkPlatform(c),
     platformDomain: checkPlatformForDomain(c, fileCache),

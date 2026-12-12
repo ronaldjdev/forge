@@ -21,6 +21,7 @@ const CAT_NAMES = {
   platformDomain: "Platform Domain",
   dependencies: "Dependencias",
   graph: "Grafo",
+  decorators: "DI (inyección de dependencias)",
   importConventions: "Import Conventions",
 };
 
@@ -285,7 +286,7 @@ async function main() {
     const result = {
       structure: checkStructure(changedFeatures),
       layers: checkLayers(changedFeatures),
-      decorators: checkDecorators(changedFeatures),
+      decorators: checkDecorators(changedFeatures, null, ctx),
       graph: archGraph ? { score: 0, checks: [{ severity: "INFO", label: `Grafo: ${archGraph.stats.totalNodes} nodos, ${archGraph.stats.violations} violaciones (global)`, pass: true }] } : { score: 0, checks: [] },
     };
 

@@ -42,9 +42,12 @@ Según las respuestas:
   "projectType": "brownfield",
   "domains": [],
   "hasLegacyCode": true,
+  "diStrategy": "manual",
   "initCompleted": false
 }
 ```
+
+> **`diStrategy` es intención del usuario**: `manual` (sin decoradores), `tsyringe`/`typedi` (decoradores) o `framework` (DI del framework). Los checks de `inspect`/`quench`/hooks leen este valor: con `manual` **no** exigen `@injectable()` ni `@inject()`, y validan inyección por constructor, ausencia de service locators y composition root (`di.ts`). No sobrescribir esta elección con la detección de `package.json`.
 
 **No avanzar a inicialización sin confirmación explícita del usuario.**
 
@@ -60,7 +63,7 @@ Una vez confirmado el plan, ejecutar:
 4. Ejecutar `{{AGENT_PATH}}/scripts/forge-config.mjs --init` — crear `.forge/config.json` + `.forge/state.json`
    - Las respuestas del Pre-Init Discovery ya deben estar persistidas en `.forge/config.json`
 5. Ejecutar `{{AGENT_PATH}}/scripts/forge-config.mjs --update` — detectar y persistir perfil tecnológico
-6. Verificar `tsconfig.json` — agregar `experimentalDecorators` y `emitDecoratorMetadata` si falta
+6. Verificar `tsconfig.json` — si `diStrategy` usa decoradores (`tsyringe`, `typedi` o `framework`), agregar `experimentalDecorators` y `emitDecoratorMetadata` si faltan. Con DI manual **no** se requieren.
 7. Ejecutar `{{AGENT_PATH}}/scripts/armorer.mjs` — detectar ownership y huérfanos
 8. Ejecutar `{{AGENT_PATH}}/scripts/graph.mjs` — construir grafo arquitectónico global
 9. Ejecutar `{{AGENT_PATH}}/scripts/chain.mjs` — analizar dependencias multi-capa
@@ -76,7 +79,7 @@ Una vez confirmado el plan, ejecutar:
 - `.forge/config.json` con perfil tecnológico + respuestas del Pre-Init Discovery persistidos
 - `.forge/state.json` con estado inicial
 - `src/features/` creado si no existía
-- `tsconfig.json` con `experimentalDecorators` y `emitDecoratorMetadata` habilitados
+- `tsconfig.json` con `experimentalDecorators` y `emitDecoratorMetadata` habilitados (solo si la estrategia DI usa decoradores)
 - Layers Platform, Shared e Infrastructure creados si no existían
 - Perfil tecnológico detectado y registrado
 - Ownership analizado

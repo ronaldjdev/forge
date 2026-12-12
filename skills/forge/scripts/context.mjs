@@ -295,7 +295,10 @@ export async function buildContext(projectRoot = ROOT, workspaceScope = null, op
   const framework = detectFramework(pkg);
   const database = detectDatabase(pkg);
   const orm = detectOrm(pkg);
-  const diStrategy = detectDI(pkg);
+  // La estrategia configurada en .forge/config.json es la elección explícita
+  // del usuario (Pre-Init Discovery); solo detectamos si no hay una guardada.
+  const configuredDI = readJson(join(root, ".forge", "config.json"))?.diStrategy || null;
+  const diStrategy = configuredDI || detectDI(pkg);
 
   const hasDecorators =
     tsconfig?.compilerOptions?.experimentalDecorators === true;

@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## v1.8.1 — DI manual sin falsos positivos de decoradores (2026-12-12)
+
+### Fixed
+- **`scripts/detect.mjs`**: `checkDecorators` ahora es consciente de la estrategia DI. Con `diStrategy = manual` (o `awilix`) no exige `@injectable()`/`@inject()`; valida inyección por constructor, ausencia de service locators (`container.resolve`) e instanciación de colaboradores con `new` fuera del composition root. Si la estrategia detectada usa decoradores pero el código no tiene ninguno, se valida como DI manual en lugar de reportar falsos positivos.
+- **`scripts/detect.mjs`**: `resolveDIStrategy()` prioriza la elección explícita en `.forge/config.json`, luego el contexto y por último `package.json`. Acepta decoradores de clase de tsyringe, typedi y NestJS (`@Injectable`, `@Controller`, `@Resolver`, `@Service`, `@Component`) y `@Inject`/`@InjectRepository`, eliminando falsos positivos en proyectos NestJS.
+- **`scripts/context.mjs`**: la estrategia guardada en `.forge/config.json` manda sobre la detección de `package.json`.
+- **`scripts/forge-config.mjs`**: `--update` ya no sobrescribe un `diStrategy` elegido por el usuario (antes convertía `manual` en `tsyringe` si la dependencia estaba instalada).
+- **`scripts/inspect.mjs`**: el check diff-aware pasa el contexto de DI y la categoría se muestra como "DI (inyección de dependencias)".
+
+### Docs
+- **`reference/init.md`, `reference/forge.md`**: `experimentalDecorators`/`emitDecoratorMetadata` solo se habilitan si la estrategia DI usa decoradores; se documenta que `diStrategy` es intención del usuario y no debe sobrescribirse.
+- **`reference/quench.md`, `reference/inspect.md`, `README.md`**: checklists y categorías de auditoría adaptadas a DI manual y con decoradores.
+
 ## v1.8.0 — DDD use cases: CRUD moves to repositories, business actions only (2026-08-14)
 
 ### Changed

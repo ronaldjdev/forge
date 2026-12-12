@@ -160,7 +160,10 @@ export function updateConfigFromContext(ctx) {
     config.orm = ctx.orm;
     changed = true;
   }
-  if (ctx.diStrategy && ctx.diStrategy !== "manual" && ctx.diStrategy !== config.diStrategy) {
+  // diStrategy es intención explícita del usuario (Pre-Init Discovery):
+  // solo persistimos la detección si todavía no hay una estrategia guardada.
+  // Así, elegir DI manual no se sobrescribe con la detección de package.json.
+  if (!config.diStrategy && ctx.diStrategy) {
     config.diStrategy = ctx.diStrategy;
     changed = true;
   }

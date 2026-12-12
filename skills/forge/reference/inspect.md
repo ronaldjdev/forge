@@ -27,7 +27,7 @@ Inspecciona la conformidad arquitectónica del proyecto.
 |---|---|---|
 | Estructura | 30 | Features completos (domain, application, adapters) |
 | Capas | 25 | Imports prohibidos, lógica en controllers, BD directa |
-| Decoradores | 20 | @injectable y @inject presentes donde corresponde |
+| Decoradores / DI | 20 | Según `diStrategy`: @injectable/@inject (decoradores) o inyección por constructor sin service locators (manual) |
 | Ownership | 20 | Huérfanos, duplicados, mal ubicados |
 | Platform | 15 | Componentes técnicos base presentes |
 | Platform Domain | 10 | Sin lógica de dominio en platform |

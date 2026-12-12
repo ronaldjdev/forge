@@ -58,8 +58,20 @@ El grafo se construye automáticamente con `{{AGENT_PATH}}/scripts/graph.mjs` y 
 
 ## Checklist post-migración (por feature)
 
+### Con DI por decoradores (`tsyringe`/`typedi`/`framework`)
+
 - [ ] @injectable() en use cases, controller y repository
 - [ ] @inject() con tokens de clase (no strings)
+
+### Con DI manual
+
+- [ ] Use cases, controllers y repositories reciben dependencias por constructor
+- [ ] Sin `container.resolve()` en lógica de negocio (solo composition root)
+- [ ] Colaboradores se construyen en `di.ts`/`routes.ts`, no con `new` dentro de clases
+- [ ] `di.ts` del feature existe y es el composition root
+
+### Común
+
 - [ ] Sin container.resolve() en lógica de negocio
 - [ ] Imports actualizados (sin referencias legacy)
 - [ ] Archivo .di.ts legacy eliminado

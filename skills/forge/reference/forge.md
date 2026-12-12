@@ -19,7 +19,7 @@ Inicializa un proyecto para trabajar con Forge como Backend Architecture Operati
 3. Crear `src/features/` — directorio de features si no existe
 4. Ejecutar `{{AGENT_PATH}}/scripts/forge-config.mjs --init` — crear `.forge/config.json` + `.forge/state.json`
 5. Ejecutar `{{AGENT_PATH}}/scripts/forge-config.mjs --update` — detectar y persistir perfil tecnológico
-6. Verificar `tsconfig.json` — agregar `experimentalDecorators` y `emitDecoratorMetadata` si falta
+6. Verificar `tsconfig.json` — si `diStrategy` usa decoradores (`tsyringe`, `typedi` o `framework`), agregar `experimentalDecorators` y `emitDecoratorMetadata` si faltan. Con DI manual **no** se requieren.
 7. Ejecutar `{{AGENT_PATH}}/scripts/armorer.mjs` — detectar ownership y huérfanos
 8. Ejecutar `{{AGENT_PATH}}/scripts/graph.mjs` — construir grafo arquitectónico global
 9. Ejecutar `{{AGENT_PATH}}/scripts/chain.mjs` — analizar dependencias multi-capa
@@ -35,7 +35,7 @@ Inicializa un proyecto para trabajar con Forge como Backend Architecture Operati
 - `.forge/config.json` con perfil tecnológico persistido
 - `.forge/state.json` con estado inicial
 - `src/features/` creado si no existía
-- `tsconfig.json` con `experimentalDecorators` y `emitDecoratorMetadata` habilitados
+- `tsconfig.json` con `experimentalDecorators` y `emitDecoratorMetadata` habilitados (solo si la estrategia DI usa decoradores)
 - Layers Platform, Shared e Infrastructure creados si no existían
 - Perfil tecnológico detectado y registrado
 - Ownership analizado

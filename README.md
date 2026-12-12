@@ -1,6 +1,6 @@
 <img src="favicon.svg" alt="Forge Logo" width="100" height="100">
 
-> **v1.8.0** — DDD use cases: CRUD moves to repositories, business actions only
+> **v1.8.1** — DI manual sin falsos positivos de decoradores
 
 ## Forge — Backend Architecture Operating System
 
@@ -96,7 +96,7 @@ Evalúa 11 categorías contra un máximo de 190 puntos (normalizado a 0-100):
 |-----------|--------|----------|
 | Structure | 30 | Organización de platform, features, shared, infra |
 | Layers | 25 | Aislamiento entre capas, imports prohibidos |
-| Decorators | 20 | Decoradores @injectable()/@inject() en use cases, controllers, repos |
+| Decorators | 20 | Según `diStrategy`: @injectable()/@inject() con contenedor, o DI manual por constructor sin service locators |
 | Ownership | 20 | Huérfanos, duplicados, mal ubicados |
 | Platform | 15 | Completitud del backbone técnico (config, server, logger, di, etc.) |
 | Dependencies | 15 | Dirección de dependencias, ciclos, edges inválidos |
@@ -263,7 +263,7 @@ Usar `quench --show-ignores` para listar todos los ignores en el código.
 
 | Flag | Comando | Descripción |
 |------|---------|-------------|
-| `--fix` | `quench` | Auto-corrige violaciones WARNING/INFO (missing @injectable(), tsconfig, naming, container.resolve) |
+| `--fix` | `quench` | Auto-corrige violaciones WARNING/INFO (missing @injectable() solo en DI con decoradores, tsconfig, naming, container.resolve) |
 | `--show-ignores` | `quench` | Muestra los inline ignores encontrados en el código |
 | `--persona=<id>` | `assay` | Filtra ensayo por una persona (bezos, fowler, hacker, pm, senior) |
 | `--save` | `assay` | Persiste ensayo en `.forge/assay/` |
